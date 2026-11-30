@@ -11,6 +11,7 @@ import { useSidebarLayout } from "@/composables/useSidebarLayout"
 import AppSidebar from "@/components/AppSidebar.vue"
 import CloseWindowDialog from "@/components/CloseWindowDialog.vue"
 import EditorSurface from "@/components/EditorSurface.vue"
+import NaiveProvider from "@/components/NaiveProvider.vue"
 import PaneResizer from "@/components/PaneResizer.vue"
 import TitleBar from "@/components/TitleBar.vue"
 import ToastStack from "@/components/ToastStack.vue"
@@ -157,50 +158,54 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <TooltipProvider>
-    <!-- 窗口无系统装饰，chrome 是自绘的一条 44px 标题栏（品牌 / 全局动作 / 文档信息 /
-         窗口按钮，见 ADR-0024）；标签在编辑卡片自己的第一行里（ADR-0033）。chrome 贴着
-         窗口上沿，下面的卡片区才留内边距。侧栏的可见性要跨这两块用（chrome 里的按钮改它，
-         下面的侧栏读它），所以在根组件取一份（状态本身在 `useSidebarLayout` 里）。 -->
-    <div class="flex h-screen flex-col overflow-hidden bg-canvas">
-      <TitleBar :sidebar-collapsed="sidebarHidden" @toggle-sidebar="toggleSidebar" />
+  <!-- Naive UI 的主题壳挂最外层：它的主题是 provide 下来的，组件自己 inject，
+       每块区域各挂一份会出现「这块深色、那块浅色」的分裂（见 ADR-0061）。 -->
+  <NaiveProvider>
+    <TooltipProvider>
+      <!-- 窗口无系统装饰，chrome 是自绘的一条 44px 标题栏（品牌 / 全局动作 / 文档信息 /
+           窗口按钮，见 ADR-0024）；标签在编辑卡片自己的第一行里（ADR-0033）。chrome 贴着
+           窗口上沿，下面的卡片区才留内边距。侧栏的可见性要跨这两块用（chrome 里的按钮改它，
+           下面的侧栏读它），所以在根组件取一份（状态本身在 `useSidebarLayout` 里）。 -->
+      <div class="flex h-screen flex-col overflow-hidden bg-canvas">
+        <TitleBar :sidebar-collapsed="sidebarHidden" @toggle-sidebar="toggleSidebar" />
 
-      <!-- 不给 gap：左右两区之间的间隔只由 PaneResizer 的 w-3 一处承担，
-           再叠 gap 会让它变成 12 + 10 + 10 = 32px。折叠侧栏时两者都不渲染，编辑区直接占满。
-           窄屏（<900）两栏都不进布局 —— 侧栏改走下面的浮层，编辑区独占整行。 -->
-      <div class="flex min-h-0 flex-1 px-2.5 pb-2.5 pt-1">
-        <template v-if="!overlay">
-          <AppSidebar v-if="!sidebarHidden" :width="sidebarWidth" />
-          <PaneResizer v-if="!sidebarHidden" :dragging="dragging" @drag-start="startDrag" />
-        </template>
-        <EditorSurface />
+        <!-- 不给 gap：左右两区之间的间隔只由 PaneResizer 的 w-3 一处承担，
+             再叠 gap 会让它变成 12 + 10 + 10 = 32px。折叠侧栏时两者都不渲染，编辑区直接占满。
+             窄屏（<900）两栏都不进布局 —— 侧栏改走下面的浮层，编辑区独占整行。 -->
+        <div class="flex min-h-0 flex-1 px-2.5 pb-2.5 pt-1">
+          <template v-if="!overlay">
+            <AppSidebar v-if="!sidebarHidden" :width="sidebarWidth" />
+            <PaneResizer v-if="!sidebarHidden" :dragging="dragging" @drag-start="startDrag" />
+          </template>
+          <EditorSurface />
+        </div>
       </div>
-    </div>
 
-    <!-- 窄屏的侧栏浮层：盖在编辑区上，不占布局。顶边让开 44px 的标题栏（+ 卡片区的 4px
-         上内边距），那颗折叠按钮才不会被压在底下 —— 开着的时候再按一次就是关掉。
-         点这块透明区域、按 Esc、挑完一篇笔记都会收起。窄屏下不压暗正文：卡片自己的阴影
-         已经说明它浮在上面，再蒙一层只会把手机上的正文糊掉。这块只剩「挡住下层点击」
-         与「点外部收起」两个职责 —— 页面本身 h-screen 不滚动，不需要额外锁滚动。 -->
-    <div
-      v-if="overlay && overlayOpen"
-      class="fixed inset-x-0 top-12 bottom-0 z-40"
-      @click="closeOverlay"
-    />
-    <Transition
-      enter-active-class="transition duration-150 ease-out motion-reduce:transition-none"
-      enter-from-class="-translate-x-3 opacity-0"
-      leave-active-class="transition duration-100 ease-in motion-reduce:transition-none"
-      leave-to-class="-translate-x-3 opacity-0"
-    >
-      <div v-if="overlay && overlayOpen" class="fixed top-12 bottom-2.5 left-2.5 z-50 flex">
-        <AppSidebar overlay :width="sidebarWidth" />
-      </div>
-    </Transition>
+      <!-- 窄屏的侧栏浮层：盖在编辑区上，不占布局。顶边让开 44px 的标题栏（+ 卡片区的 4px
+           上内边距），那颗折叠按钮才不会被压在底下 —— 开着的时候再按一次就是关掉。
+           点这块透明区域、按 Esc、挑完一篇笔记都会收起。窄屏下不压暗正文：卡片自己的阴影
+           已经说明它浮在上面，再蒙一层只会把手机上的正文糊掉。这块只剩「挡住下层点击」
+           与「点外部收起」两个职责 —— 页面本身 h-screen 不滚动，不需要额外锁滚动。 -->
+      <div
+        v-if="overlay && overlayOpen"
+        class="fixed inset-x-0 top-12 bottom-0 z-40"
+        @click="closeOverlay"
+      />
+      <Transition
+        enter-active-class="transition duration-150 ease-out motion-reduce:transition-none"
+        enter-from-class="-translate-x-3 opacity-0"
+        leave-active-class="transition duration-100 ease-in motion-reduce:transition-none"
+        leave-to-class="-translate-x-3 opacity-0"
+      >
+        <div v-if="overlay && overlayOpen" class="fixed top-12 bottom-2.5 left-2.5 z-50 flex">
+          <AppSidebar overlay :width="sidebarWidth" />
+        </div>
+      </Transition>
 
-    <CloseWindowDialog />
-    <!-- 挂在这里而不是空状态里：侧栏的「更多操作」也能唤起它，那时编辑区可能正开着笔记。 -->
-    <WebDavDialog :open="webDavDialogOpen" @close="closeWebDav" />
-    <ToastStack />
-  </TooltipProvider>
+      <CloseWindowDialog />
+      <!-- 挂在这里而不是空状态里：侧栏的「更多操作」也能唤起它，那时编辑区可能正开着笔记。 -->
+      <WebDavDialog :open="webDavDialogOpen" @close="closeWebDav" />
+      <ToastStack />
+    </TooltipProvider>
+  </NaiveProvider>
 </template>

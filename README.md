@@ -272,7 +272,41 @@ pnpm icon           # 重算应用图标（改 design/icon/icon.tokens.json 之�
 | 前端 | Vue 3 + TypeScript（`strict` + `noUnusedLocals`，全项目零类型断言） |
 | 构建 | Vite + pnpm |
 | 样式 | Tailwind v4 + shadcn-vue（neutral 主题） |
+| 组件库 | Naive UI（**窗口 chrome 已换**，其余按区域推进 —— 见下） |
 | 编辑器内核 | Monaco（源码抽屉 / 页面样式）、highlight.js（代码块）、mermaid（图块） |
+
+### Naive UI（引入中）
+
+组件库现在有两套：现有的 Tailwind + shadcn-vue，和新接进来的 Naive UI。替换按区域来，一块
+一块换、一块一块验（取舍见
+[ADR-0061](docs/adr/0061-naive-ui-joins-as-an-on-demand-library.md)）。**窗口 chrome 是第一块**
+ —— 标题栏里的按钮走 `n-button`、提示走 `n-tooltip`、品牌名与字数走 `n-text`（见
+[ADR-0062](docs/adr/0062-the-window-chrome-is-the-first-region-on-naive-ui.md)）。
+
+接法是自动引入：模板里直接写组件名，脚本里直接用 API，两处都不用手写 import。
+
+```vue
+<script setup lang="ts">
+const message = useMessage() // 来自 naive-ui，自动 import
+</script>
+
+<template>
+  <n-button type="primary" @click="message.info('好')">好</n-button>
+</template>
+```
+
+替换时要先补齐的三件事：
+
+- **Provider**：`useMessage` / `useDialog` / `useNotification` / `useLoadingBar` / `useModal` 各自
+  要一个 provider（`n-message-provider` 等）挂在树上，缺了会**抛错**（不是警告），整块跟着不渲染。
+- **外观**：Naive UI 自带一套主题，和本项目的 token 不是一套。要对齐得挂 `n-config-provider`
+  并把 token 映进去 —— 这一步已经做了：`src/components/NaiveProvider.vue` 挂那层壳，
+  `src/lib/naive-theme.ts` 是 token 与 Naive UI 变量名之间的对照表，**值一律写 `var(--token)`**
+  （不抄色值，深浅两套仍由 `style.css` 那批 token 说了算）。
+- **字体**：Naive UI 自带字体栈，本项目的字体栈只有一份，组件得改用我们的（同上那张表）。
+
+类型是现成的：`src/naive-ui.d.ts` 从 naive-ui 自己的导出表推出全部组件，模板里写 `<n-button>`
+就有 `NButton` 的属性类型，不用等构建。
 
 ## 架构约定
 
@@ -319,6 +353,9 @@ pnpm icon           # 重算应用图标（改 design/icon/icon.tokens.json 之�
 CDP 驱动：`node design/cdp-dump.mjs http://localhost:1420/design/<名字>.html`（加 `SHOT=/tmp/x.png`
 可整页截图）。代码块那页想肉眼看深色下的观感，URL 上带 `?theme=dark` 收尾在深色外观。
 改到哪一层就跑哪一页，映射写在 [AGENTS.md](AGENTS.md)。
+
+标题栏（窗口 chrome）已经换成 Naive UI，`chrome-check` 的第九节钉着「用的是 naive-ui」这件事本身：
+动作按钮是 `n-button`、品牌名与字数是 `n-text`、按钮仍是 24px 见方、圆角是控件档。
 
 > `src/data/notes/**` 是本地私人的测试工作区，已从仓库排除。缺它时 `parse-check.html` 会改跑内置样本，
 > 不会因此变红。

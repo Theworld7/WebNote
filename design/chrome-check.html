@@ -23,6 +23,7 @@
 import { createApp, defineComponent, h, nextTick } from "vue"
 import "../src/style.css"
 import { TooltipProvider } from "../src/components/ui/tooltip/index.ts"
+import NaiveProvider from "../src/components/NaiveProvider.vue"
 import TitleBar from "../src/components/TitleBar.vue"
 import { provideSettings } from "../src/composables/useSettings.ts"
 import { provideTheme } from "../src/composables/useTheme.ts"
@@ -47,7 +48,10 @@ const Root = defineComponent({
   setup() {
     provideTheme(provideSettings())
     workspace = provideWorkspace()
-    return () => h(TooltipProvider, null, { default: () => h(TitleBar, { sidebarCollapsed: false }) })
+    return () =>
+      h(NaiveProvider, null, {
+        default: () => h(TooltipProvider, null, { default: () => h(TitleBar, { sidebarCollapsed: false }) }),
+      })
   },
 })
 createApp(Root).mount("#app")
@@ -213,6 +217,29 @@ check("换基础字号（根字号 20px）后仍落在 16px",
   Math.abs(brandCenter() - 16) < EPS,
   `实际 ${brandCenter().toFixed(2)}px`)
 document.documentElement.style.fontSize = ""
+
+// ---------- 九、标题栏用的是 Naive UI ----------
+
+// ADR-0062：窗口 chrome 是第一块换成 Naive UI 的区域。这一节钉住「换过」这件事本身 ——
+// 免得哪天有人把某颗按钮换回手写的，界面上看不出差别，自检却还是绿的。
+const actionButton = () => chrome()?.querySelector("button[aria-label='折叠侧栏']")
+
+check("动作按钮是 Naive UI 的按钮", (actionButton()?.className ?? "").includes("n-button"),
+  actionButton()?.className ?? "缺失")
+check("品牌名是 Naive UI 的文字", (brand()?.className ?? "").includes("n-text"),
+  brand()?.className ?? "缺失")
+check("字数格是 Naive UI 的文字", (charCell()?.className ?? "").includes("n-text"),
+  charCell()?.className ?? "缺失")
+
+// 24px 见方是标题栏按钮的刻度（与标签栏那批小按钮同体量）：换成组件库后最容易走形的就是它。
+const actionBox = box(actionButton())
+check("动作按钮是 24px 见方", actionBox?.width === 24 && actionBox?.height === 24,
+  `实际 ${actionBox?.width ?? "缺失"} × ${actionBox?.height ?? "缺失"}`)
+
+// 圆角跟着「界面圆角」偏好走：Naive UI 的 `circle` 给的是正圆，这里是控件那一档。
+check("动作按钮的圆角是控件档（不是正圆）",
+  (actionButton() ? getComputedStyle(actionButton()).borderRadius : "") === "4px",
+  actionButton() ? getComputedStyle(actionButton()).borderRadius : "缺失")
 
 lines.push(`自检 ${passed}/${passed + failed}`)
 out.textContent = lines.join("\n")

@@ -24,6 +24,7 @@ import { createApp, defineComponent, h, nextTick } from "vue"
 // 必须引应用样式表：`.dark` 那套 token 与 color-scheme 都在里面，不引就量不到真实换色。
 import "../src/style.css"
 import { TooltipProvider } from "../src/components/ui/tooltip/index.ts"
+import NaiveProvider from "../src/components/NaiveProvider.vue"
 import TitleBar from "../src/components/TitleBar.vue"
 import { provideSettings } from "../src/composables/useSettings.ts"
 import { provideWorkspace } from "../src/composables/useWorkspace.ts"
@@ -185,7 +186,10 @@ const Root = defineComponent({
     provideWorkspace()
     settings = provideSettings()
     ctx = provideTheme(settings)
-    return () => h(TooltipProvider, null, { default: () => h(TitleBar, { sidebarCollapsed: false }) })
+    return () =>
+      h(NaiveProvider, null, {
+        default: () => h(TooltipProvider, null, { default: () => h(TitleBar, { sidebarCollapsed: false }) }),
+      })
   },
 })
 createApp(Root).mount("#app")

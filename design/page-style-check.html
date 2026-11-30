@@ -23,6 +23,7 @@ import "../src/style.css"
 import { createApp, defineComponent, h, nextTick } from "vue"
 import { TooltipProvider } from "../src/components/ui/tooltip/index.ts"
 import BlockEditor from "../src/components/BlockEditor.vue"
+import NaiveProvider from "../src/components/NaiveProvider.vue"
 import PageStyleButton from "../src/components/PageStyleButton.vue"
 import { provideSettings } from "../src/composables/useSettings.ts"
 import { provideTheme } from "../src/composables/useTheme.ts"
@@ -76,9 +77,12 @@ const Root = defineComponent({
         "div",
         { "data-editor-surface": "", class: "relative flex min-h-0 flex-1 flex-col overflow-hidden" },
         [
-          h(TooltipProvider, null, {
+          h(NaiveProvider, null, {
             default: () =>
-              h("div", { class: "flex h-11 flex-none items-center justify-end gap-3 px-3" }, [h(PageStyleButton)]),
+              h(TooltipProvider, null, {
+                default: () =>
+                  h("div", { class: "flex h-11 flex-none items-center justify-end gap-3 px-3" }, [h(PageStyleButton)]),
+              }),
           }),
           h(TooltipProvider, null, { default: () => h(BlockEditor) }),
         ],
