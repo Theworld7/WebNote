@@ -23,6 +23,10 @@ import "../src/style.css"
 import { TooltipProvider } from "../src/components/ui/tooltip/index.ts"
 import AppSidebar from "../src/components/AppSidebar.vue"
 import EditorTab from "../src/components/EditorTab.vue"
+import FileContextMenu from "../src/components/FileContextMenu.vue"
+import NaiveProvider from "../src/components/NaiveProvider.vue"
+import { provideSettings } from "../src/composables/useSettings.ts"
+import { provideTheme } from "../src/composables/useTheme.ts"
 import { provideWorkspace } from "../src/composables/useWorkspace.ts"
 import { suppressPageContextMenu } from "../src/lib/dom.ts"
 import { textToRuns } from "../src/lib/inline.ts"
@@ -79,23 +83,31 @@ let workspace = null
 const Root = defineComponent({
   setup() {
     workspace = provideWorkspace()
+    // 侧栏已经是 naive-ui 的那层（按钮 / 下拉 / 输入框 / 对话框），所以主题壳与外观上下文都得在。
+    provideTheme(provideSettings())
     return () =>
-      h(TooltipProvider, null, {
+      h(NaiveProvider, null, {
         default: () => [
-          h(AppSidebar, { width: 260 }),
-          h(EditorTab, {
-            tab: { path: "笔记 / 第一篇.html", dirty: false },
-            active: true,
-            unsaved: false,
-            saving: false,
+          h(TooltipProvider, null, {
+            default: () => [
+              h(AppSidebar, { width: 260 }),
+              h(EditorTab, {
+                tab: { path: "笔记 / 第一篇.html", dirty: false },
+                active: true,
+                unsaved: false,
+                saving: false,
+              }),
+              // 第二颗标签是「关闭左侧」那一条的锚点：只挂一颗的话，它左边永远没有邻居。
+              h(EditorTab, {
+                tab: { path: "笔记 / 第三篇.html", dirty: false },
+                active: false,
+                unsaved: false,
+                saving: false,
+              }),
+            ],
           }),
-          // 第二颗标签是「关闭左侧」那一条的锚点：只挂一颗的话，它左边永远没有邻居。
-          h(EditorTab, {
-            tab: { path: "笔记 / 第三篇.html", dirty: false },
-            active: false,
-            unsaved: false,
-            saving: false,
-          }),
+          // 文件菜单本体（全应用一份 naive-ui 的下拉）：树行与标签都往它身上挂。
+          h(FileContextMenu),
         ],
       })
   },
@@ -132,10 +144,26 @@ function rightClick(element) {
   )
 }
 
+/**
+ * 菜单项的文案。
+ *
+ * 菜单本体是 naive-ui 的下拉（`n-dropdown`）：菜单体是 `.n-dropdown-menu`，
+ * 选项是 `.n-dropdown-option`。
+ */
 function menuItems() {
-  const menu = document.querySelector('[data-slot="context-menu-content"]')
+  const menu = document.querySelector(".n-dropdown-menu")
   if (menu === null) return []
-  return [...menu.querySelectorAll('[data-slot="context-menu-item"]')].map((item) => item.textContent.trim())
+  return [...menu.querySelectorAll(".n-dropdown-option")].map((item) => item.textContent.trim())
+}
+
+/** 等某个选择器从文档里消失（naive-ui 的浮层收起来有一段过渡动画）。 */
+async function untilGone(selector, label, timeout = 3000) {
+  const started = Date.now()
+  for (;;) {
+    if (document.querySelector(selector) === null) return true
+    if (Date.now() - started > timeout) throw new Error(`超时等待：${label}`)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
 }
 
 const fileRow = treeRow("第一篇")
@@ -144,6 +172,12 @@ rightClick(fileRow)
 await settle()
 const fileItems = menuItems()
 check("右键文件行弹出菜单", fileItems.length > 0, JSON.stringify(fileItems))
+// 左侧文件树区域已经换成 naive-ui（ADR-0063）：菜单本体是 `n-dropdown`。
+check(
+  "菜单本体是 naive-ui 的下拉",
+  document.querySelector(".n-dropdown-menu") !== null,
+  document.querySelector(".n-dropdown-menu") === null ? "没找到 .n-dropdown-menu" : "",
+)
 check("菜单里是文件那一套动作（重命名 / 删除）",
   fileItems.includes("重命名") && fileItems.includes("删除"), JSON.stringify(fileItems))
 check("桌面端才有的动作也在（复制路径 / 在文件管理器里定位）",
@@ -151,13 +185,15 @@ check("桌面端才有的动作也在（复制路径 / 在文件管理器里定�
 
 // 点菜单项走的是真对话框：重命名那一路在 AppSidebar 里，两处入口共用 `useTreeDialogs`。
 // 菜单项的选择走 reka 的 `click`（MenuItemImpl 的 onClick = handleSelect），不是 pointer 序列。
-const renameItem = [...document.querySelectorAll('[data-slot="context-menu-item"]')]
+// naive-ui 的选项是两层：外层 `.n-dropdown-option` 只是壳，点它的动作挂在里层
+// `.n-dropdown-option-body` 上 —— 事件往上冒，壳上派发不会进到里层。
+const renameItem = [...document.querySelectorAll(".n-dropdown-option-body")]
   .find((item) => item.textContent.trim() === "重命名")
 check("菜单里点得到「重命名」", renameItem !== undefined)
 renameItem?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))
 await settle()
-// 重命名框是 AlertDialog（确认性动作），角色是 alertdialog 而不是 dialog。
-const renameDialog = document.querySelector('[role="alertdialog"]')
+// 重命名框是确认性动作的对话框（naive-ui 的 `n-modal` + `dialog` 形态），角色是 dialog。
+const renameDialog = document.querySelector('[role="dialog"]')
 check("点「重命名」打的是侧栏那颗真对话框", renameDialog !== null)
 check("对话框里带着这个文件名", renameDialog?.textContent.includes("第一篇") === true, renameDialog?.textContent ?? "")
 // 关掉：Esc 在 AlertDialog 上是故意不生效的，走「取消」那颗按钮。
@@ -166,8 +202,8 @@ const cancelButton = [...(renameDialog?.querySelectorAll("button") ?? [])]
 check("对话框里有「取消」", cancelButton !== undefined)
 cancelButton?.click()
 await settle()
-await settle()
-check("「取消」把对话框关掉", document.querySelector('[role="alertdialog"]') === null)
+await untilGone('[role="dialog"]', "重命名对话框关掉")
+check("「取消」把对话框关掉", document.querySelector('[role="dialog"]') === null)
 
 // 左键仍然照常打开文件 —— `as-child` 把两个 trigger 叠在同一行上，别把点击吃掉。
 workspace.openFile("笔记 / 第一篇.html")
@@ -186,8 +222,8 @@ check("文件夹菜单是文件夹那一套（导出为 Markdown… / 重命名 
   JSON.stringify(folderItems))
 document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
 await settle()
-await settle()
-check("Esc 关掉右键菜单", document.querySelector('[data-slot="context-menu-content"]') === null)
+await untilGone(".n-dropdown-menu", "Esc 关掉右键菜单")
+check("Esc 关掉右键菜单", document.querySelector(".n-dropdown-menu") === null)
 
 folderRow.click()
 await settle()
@@ -198,7 +234,7 @@ check("左键文件夹仍然折叠 / 展开", workspace.expandedIds.value.has("�
 
 /**
  * 标签专有的那三条。它们排在文件那一套之前，所以标签菜单 = 这三条 + 树上的那一套。
- * 用同一份 `FileMenuItems` 渲染，靠 `from-tab` 多出这一截 —— 不是另写一份菜单。
+ * 用同一份菜单真源（`useFileMenu` 的那份选项）渲染，靠 `from-tab` 多出这一截 —— 不是另写一份菜单。
  */
 const TAB_ONLY = ["关闭其他", "关闭左侧", "关闭右侧"]
 
@@ -231,10 +267,11 @@ await settle()
  * 因为没有邻居时点它等于什么都没发生 —— 灰着比点了没反应诚实。
  */
 function menuItemByText(text) {
-  return [...document.querySelectorAll('[data-slot="context-menu-item"]')].find((item) => item.textContent.trim() === text) ?? null
+  return [...document.querySelectorAll(".n-dropdown-option-body")].find((item) => item.textContent.trim() === text) ?? null
 }
+/** naive-ui 把禁用态写在选项体的类上。 */
 function isDisabled(item) {
-  return item === null || item.dataset.disabled !== undefined
+  return item === null || item.classList.contains("n-dropdown-option-body--disabled")
 }
 async function pickMenu(text) {
   const item = menuItemByText(text)
@@ -330,6 +367,8 @@ await settle()
 document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
 await settle()
 await settle()
+// naive-ui 的浮层收起来有一段过渡动画，元素在 DOM 里还会留一会儿 —— 得等它真的走掉。
+await untilGone(".n-dropdown-menu", "长按前清掉上一节的菜单")
 check("长按前先清掉上一节的菜单", menuItems().length === 0, JSON.stringify(menuItems()))
 // 上一节点了文件夹行，折叠态的文件行不在 DOM 里 —— 先摊开。
 if (!workspace.expandedIds.value.has("笔记")) {

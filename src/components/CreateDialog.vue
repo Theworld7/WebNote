@@ -1,11 +1,7 @@
 <script setup lang="ts">
 import type { CreateTarget } from "@/types/workspace"
-import { nextTick, ref, watch, computed } from "vue"
-import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { computed, nextTick, ref, watch } from "vue"
 import { useWorkspace } from "@/composables/useWorkspace"
-import { BTN_TEXT } from "@/components/ui/button/recipes"
 
 /**
  * 新建命名对话框。
@@ -15,6 +11,9 @@ import { BTN_TEXT } from "@/components/ui/button/recipes"
  *
  * 失败**不关闭**：冲突与非法名字都只在盘上检查得出来（`exists`），关掉对话框等于让
  * 用户重开一次、重新输一遍。
+ *
+ * 对话框本体是 naive-ui 的 `n-modal`（卡片形态）。Esc 不关它 —— 名字输到一半被 Esc
+ * 弄没了，比多按一次「取消」更气人。
  */
 const props = defineProps<{
   /** 待新建项的目标。null 表示对话框关着。 */
@@ -26,7 +25,6 @@ const emit = defineEmits<{ close: [] }>()
 const { createNoteIn, createFolderIn, createTableIn } = useWorkspace()
 
 const name = ref("")
-const input = ref<InstanceType<typeof Input> | null>(null)
 
 /** 标题与占位符都跟着 kind 走 —— 三处各写一套三元就是漂移的开始。 */
 const title = computed(() => {
@@ -43,13 +41,15 @@ const placeholder = computed(() => {
   return "笔记名（不必写 .html）"
 })
 
+/** 位置说明：父目录为空串就是工作区根目录。 */
+const where = computed(() => (props.target?.parentPath === "" ? "位置：工作区根目录" : `位置：${props.target?.parentPath}`))
+
 watch(
   () => props.target,
   async (target) => {
     if (target === null) return
     name.value = ""
     await nextTick()
-    input.value?.$el?.focus()
   },
 )
 
@@ -67,31 +67,28 @@ async function confirm() {
 </script>
 
 <template>
-  <AlertDialog :open="target !== null" @update:open="emit('close')">
-    <AlertDialogContent class="max-w-sm" @open-auto-focus.prevent>
-      <AlertDialogHeader>
-        <AlertDialogTitle class="text-14">
-          {{ title }}
-        </AlertDialogTitle>
-        <AlertDialogDescription class="text-12">
-          {{ target?.parentPath === "" ? "位置：工作区根目录" : `位置：${target?.parentPath}` }}
-        </AlertDialogDescription>
-      </AlertDialogHeader>
-
-      <Input
-        ref="input"
-        v-model="name"
-        :placeholder="placeholder"
-        class="h-8 text-13"
-        @keydown.enter.prevent="confirm"
-      />
-
-      <AlertDialogFooter>
-        <AlertDialogCancel as-child>
-          <Button variant="ghost" size="sm" :class="BTN_TEXT">取消</Button>
-        </AlertDialogCancel>
-        <Button size="sm" :class="BTN_TEXT" @click="confirm">创建</Button>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>
+  <n-modal
+    preset="dialog"
+    :show="target !== null"
+    :title="title"
+    :closable="false"
+    :mask-closable="false"
+    :close-on-esc="false"
+    style="max-width: 24rem"
+    @update:show="(value: boolean) => { if (!value) emit('close') }"
+  >
+    <p class="mb-3 text-12 text-muted-foreground">{{ where }}</p>
+    <n-input
+      v-model:value="name"
+      :placeholder="placeholder"
+      :style="'--n-height: 2rem'"
+      @keydown.enter.prevent="confirm"
+    />
+    <template #action>
+      <div class="flex justify-end gap-2">
+        <n-button quaternary @click="emit('close')">取消</n-button>
+        <n-button type="primary" @click="confirm">创建</n-button>
+      </div>
+    </template>
+  </n-modal>
 </template>

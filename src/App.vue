@@ -11,6 +11,7 @@ import { useSidebarLayout } from "@/composables/useSidebarLayout"
 import AppSidebar from "@/components/AppSidebar.vue"
 import CloseWindowDialog from "@/components/CloseWindowDialog.vue"
 import EditorSurface from "@/components/EditorSurface.vue"
+import FileContextMenu from "@/components/FileContextMenu.vue"
 import NaiveProvider from "@/components/NaiveProvider.vue"
 import PaneResizer from "@/components/PaneResizer.vue"
 import TitleBar from "@/components/TitleBar.vue"
@@ -203,6 +204,9 @@ onBeforeUnmount(() => {
       </Transition>
 
       <CloseWindowDialog />
+      <!-- 文件菜单（树行与标签共用那一份 naive-ui 下拉）挂在根上，不在侧栏里 ——
+           侧栏可以收起，而标签的右键菜单照样要能用。 -->
+      <FileContextMenu />
       <!-- 挂在这里而不是空状态里：侧栏的「更多操作」也能唤起它，那时编辑区可能正开着笔记。 -->
       <WebDavDialog :open="webDavDialogOpen" @close="closeWebDav" />
       <ToastStack />

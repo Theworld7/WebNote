@@ -1,14 +1,13 @@
 <script setup lang="ts">
+import type { DropdownOption } from "naive-ui"
 import type { CreateTarget } from "@/types/workspace"
 import { EllipsisIcon, FileDownIcon, FolderIcon, FolderOpenIcon, PlusIcon, RefreshCwIcon, SearchIcon, ServerIcon } from "@lucide/vue"
 import { computed } from "vue"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useToast } from "@/composables/useToast"
 import { useTreeDialogs } from "@/composables/useTreeDialogs"
 import { useWorkspace } from "@/composables/useWorkspace"
 import { exportSummaryText, importSummaryText } from "@/lib/markdown"
+import { menuIcon } from "@/composables/useFileMenu"
 import CreateDialog from "./CreateDialog.vue"
 import DeleteDialog from "./DeleteDialog.vue"
 import FileTree from "./FileTree.vue"
@@ -37,6 +36,62 @@ const isWebDav = computed(() => root.value?.kind === "webdav")
  */
 const { createTarget, renameTarget, deleteTarget, closeCreate, closeRename, closeRemove } = useTreeDialogs()
 
+/**
+ * 头部那几颗按钮的逐颗调整。
+ *
+ * naive-ui 把主题值写进元素自己的内联变量（`--n-*` 那一批），**内联变量的优先级
+ * 高于外层 class** —— 所以「悬停时字色转正文色」「圆角不是正圆」这类逐颗的调整只能也写成
+ * 内联变量。全局默认（尺寸、字色、悬停底色）在 `lib/naive-theme.ts` 里给。
+ *
+ * 圆角档位跟「界面圆角」偏好走（ADR-0040），所以引用 `--rad-control` 而不是写死 4px；
+ * `circle` 给的是正圆，我们要的是方块。
+ */
+const ICON_BUTTON =
+  "--n-border-radius: var(--rad-control); --n-icon-size: 1rem; --n-text-color-hover: var(--color-foreground)"
+
+/**
+ * 搜索框。
+ *
+ * 框是外层那个圆角容器（底色 `muted`，聚焦时转 `muted-strong`），输入框自己透明无边框 ——
+ * 所以「聚焦时那层底色」这个提示只有一个出处，不会出现框与底色各亮一次。
+ */
+const SEARCH_INPUT =
+  "--n-height: 1.875rem; --n-border-radius: 0; --n-color: transparent; --n-color-focus: transparent; --n-border: 1px solid transparent; --n-border-hover: 1px solid transparent; --n-border-focus: 1px solid transparent; --n-box-shadow-focus: none; --n-padding-left: 0; --n-padding-right: 0"
+
+/**
+ * 搜索词。`n-input` 的 `update:value` 给的是 string，写回工作区那份 ref。
+ *
+ * 显式收窄而不是在模板里直接赋值 —— 模板里对 ref 赋值要靠编译器的解包规则，
+ * 写成函数更直白。
+ */
+function setQuery(value: string) {
+  query.value = value
+}
+
+/**
+ * 根层的「新建」菜单：落在工作区根目录。每个文件夹行另有自己的 `+`，这一处是根层入口，
+ * 也是空库时唯一的入口（此时树里一行都没有）。
+ */
+const createOptions: DropdownOption[] = [
+  { key: "note", label: "新建笔记" },
+  { key: "table", label: "新建数据表" },
+  { key: "folder", label: "新建文件夹" },
+  { type: "divider", key: "divider-import" },
+  { key: "import", label: "从 Markdown 导入…" },
+]
+
+/**
+ * 工作区级别的动作。根部在树上没有自己的行，所以「整批导出」只能挂在这里 ——
+ * 文件夹级别的同款动作在文件夹行的菜单上。
+ */
+const moreOptions = computed<DropdownOption[]>(() => [
+  isWebDav.value
+    ? { key: "local", label: "换回本地目录…", icon: menuIcon(FolderOpenIcon) }
+    : { key: "webdav", label: "连接 WebDAV…", icon: menuIcon(ServerIcon) },
+  { type: "divider", key: "divider-export" },
+  { key: "export-all", label: "导出整个工作区为 Markdown…", icon: menuIcon(FileDownIcon) },
+])
+
 /** 树的根层新建（父目录 = 工作区根，路径为空串）。空库时这里是唯一的入口。 */
 function requestCreate(kind: CreateTarget["kind"]) {
   if (!hasRoot.value) return
@@ -64,6 +119,29 @@ async function requestExport() {
   notify(exportSummaryText(summary), summary.failed.length > 0 ? "error" : "success")
 }
 
+/** 「新建」菜单里选了哪一项。 */
+function onCreateSelect(key: string | number) {
+  if (key === "import") {
+    void requestImport()
+    return
+  }
+  if (key !== "note" && key !== "table" && key !== "folder") return
+  requestCreate(key)
+}
+
+/** 工作区级别的 `⋯` 菜单里选了哪一项。 */
+function onMoreSelect(key: string | number) {
+  if (key === "local") {
+    openRoot()
+    return
+  }
+  if (key === "webdav") {
+    requestWebDav()
+    return
+  }
+  if (key === "export-all") void requestExport()
+}
+
 /**
  * 悬停提示。
  *
@@ -73,14 +151,6 @@ async function requestExport() {
 const workspaceTip = computed(() =>
   hasRoot.value ? "点击更换目录" : `选择一个存放笔记的文件夹 · ${fsHint.value}`,
 )
-
-/**
- * shadcn 的 Input 把 modelValue 声明为 `string | number`，直接 v-model 到 `Ref<string>`
- * 会类型不匹配。这里用显式绑定把值收窄回 string —— 不用类型断言。
- */
-function setQuery(value: string | number) {
-  query.value = String(value)
-}
 </script>
 
 <template>
@@ -106,10 +176,13 @@ function setQuery(value: string | number) {
          且会误触换目录。 -->
     <div class="flex-none px-2.5 pt-2 pb-2">
       <div class="flex h-7 items-center gap-0.5">
-        <Tooltip>
-          <TooltipTrigger as-child>
+        <!-- 这一颗是复合布局（图标 + 可截断的目录名 + 尾图标），naive-ui 的按钮把内容
+             包在自己的 span 里，截断与两端对齐都不好控 —— 它仍是一颗原生按钮。 -->
+        <n-tooltip :delay="0">
+          <template #trigger>
             <button
               type="button"
+              data-workspace-button
               class="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 text-12 transition-colors hover:bg-muted"
               :class="hasRoot ? 'text-muted-foreground' : 'font-medium text-foreground'"
               @click="openRoot"
@@ -120,82 +193,55 @@ function setQuery(value: string | number) {
               </span>
               <FolderIcon v-if="hasRoot" class="size-3.5 shrink-0 opacity-45" />
             </button>
-          </TooltipTrigger>
-          <TooltipContent>{{ workspaceTip }}</TooltipContent>
-        </Tooltip>
+          </template>
+          {{ workspaceTip }}
+        </n-tooltip>
         <!-- 全局新建：落在工作区根目录。每个文件夹行另有自己的 `+`，这一处是根层入口，
              也是空库时唯一的入口（此时树里一行都没有）。没选目录时不给点 ——
              按下去不知道往哪儿建，禁用比报错好。 -->
-        <DropdownMenu v-if="hasRoot">
-          <DropdownMenuTrigger as-child>
-            <button
-              type="button"
-              class="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              aria-label="新建"
-            >
-              <PlusIcon class="size-4" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem class="gap-2 text-13" @select="requestCreate('note')">
-              <span>新建笔记</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem class="gap-2 text-13" @select="requestCreate('table')">
-              <span>新建数据表</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem class="gap-2 text-13" @select="requestCreate('folder')">
-              <span>新建文件夹</span>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem class="gap-2 text-13" @select="requestImport">
-              <span>从 Markdown 导入…</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <Tooltip v-if="hasRoot">
-          <TooltipTrigger as-child>
-            <button
-              type="button"
-              class="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+        <n-dropdown v-if="hasRoot" trigger="click" :options="createOptions" placement="bottom-end" @select="onCreateSelect">
+          <n-button
+            quaternary
+            circle
+            size="tiny"
+            :style="ICON_BUTTON"
+            :native-focus-behavior="false"
+            aria-label="新建"
+          >
+            <template #icon><PlusIcon class="size-4" /></template>
+          </n-button>
+        </n-dropdown>
+        <n-tooltip v-if="hasRoot" :delay="0">
+          <template #trigger>
+            <n-button
+              quaternary
+              circle
+              size="tiny"
+              :style="ICON_BUTTON"
+              :native-focus-behavior="false"
               :disabled="scanning"
               aria-label="刷新目录"
               @click="refreshTree"
             >
-              <RefreshCwIcon class="size-3.5" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent>刷新目录</TooltipContent>
-        </Tooltip>
+              <template #icon><RefreshCwIcon class="size-3.5" /></template>
+            </n-button>
+          </template>
+          刷新目录
+        </n-tooltip>
         <!-- 工作区级别的动作。根部在树上没有自己的行，所以「整批导出」只能挂在这里 ——
              文件夹级别的同款动作在文件夹行的菜单上。 -->
-        <DropdownMenu v-if="hasRoot">
-          <DropdownMenuTrigger as-child>
-            <button
-              type="button"
-              class="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              aria-label="更多操作"
-            >
-              <EllipsisIcon class="size-3.5" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <!-- 换库的两条来源。已经连在 WebDAV 上时只给「换回本地」：再点一次「连接」
-                 没有意义，而它紧跟在同一行里很容易被误点。 -->
-            <DropdownMenuItem v-if="isWebDav" class="gap-2 text-13" @select="openRoot">
-              <FolderOpenIcon class="size-3.5 text-muted-foreground" />
-              <span>换回本地目录…</span>
-            </DropdownMenuItem>
-            <DropdownMenuItem v-else class="gap-2 text-13" @select="requestWebDav">
-              <ServerIcon class="size-3.5 text-muted-foreground" />
-              <span>连接 WebDAV…</span>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem class="gap-2 text-13" @select="requestExport">
-              <FileDownIcon class="size-3.5 text-muted-foreground" />
-              <span>导出整个工作区为 Markdown…</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <n-dropdown v-if="hasRoot" trigger="click" :options="moreOptions" placement="bottom-end" @select="onMoreSelect">
+          <n-button
+            quaternary
+            circle
+            size="tiny"
+            :style="ICON_BUTTON"
+            :native-focus-behavior="false"
+            aria-label="更多操作"
+          >
+            <template #icon><EllipsisIcon class="size-3.5" /></template>
+          </n-button>
+        </n-dropdown>
       </div>
     </div>
 
@@ -204,11 +250,12 @@ function setQuery(value: string | number) {
         class="flex h-[1.875rem] items-center gap-1.5 rounded-[10px] bg-muted px-2.5 transition-colors focus-within:bg-muted-strong"
       >
         <SearchIcon class="size-3.5 shrink-0 text-muted-foreground" />
-        <Input
-          :model-value="query"
+        <n-input
+          :value="query"
           placeholder="搜索笔记…"
-          class="h-full rounded-none border-0 bg-transparent px-0 text-13 shadow-none focus-visible:border-transparent focus-visible:ring-0 md:text-13 dark:bg-transparent"
-          @update:model-value="setQuery"
+          class="min-w-0 flex-1"
+          :style="SEARCH_INPUT"
+          @update:value="setQuery"
         />
       </div>
     </div>

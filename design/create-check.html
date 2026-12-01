@@ -19,6 +19,9 @@ import { createApp, defineComponent, h, nextTick } from "vue"
 // 必须引应用样式表：树的断言查的是 Tailwind 类的计算几何。
 import "../src/style.css"
 import { TooltipProvider } from "../src/components/ui/tooltip/index.ts"
+import NaiveProvider from "../src/components/NaiveProvider.vue"
+import { provideSettings } from "../src/composables/useSettings.ts"
+import { provideTheme } from "../src/composables/useTheme.ts"
 import AppSidebar from "../src/components/AppSidebar.vue"
 import { provideWorkspace } from "../src/composables/useWorkspace.ts"
 import { checkName } from "../src/lib/fs/policy.ts"
@@ -76,7 +79,12 @@ let workspace = null
 const Root = defineComponent({
   setup() {
     workspace = provideWorkspace()
-    return () => h(TooltipProvider, null, { default: () => h(AppSidebar, { width: 260 }) })
+    // 侧栏已经是 naive-ui 的那层（按钮 / 下拉 / 输入框），所以主题壳与外观上下文都得在。
+    provideTheme(provideSettings())
+    return () =>
+      h(NaiveProvider, null, {
+        default: () => h(TooltipProvider, null, { default: () => h(AppSidebar, { width: 260 }) }),
+      })
   },
 })
 
@@ -200,16 +208,29 @@ check(
   (folderPlus?.getAttribute("class") ?? "").includes("opacity-0"),
   folderPlus?.getAttribute("class") ?? "缺失",
 )
+// 左侧文件树区域已经换成 naive-ui（ADR-0063）：行尾这两颗是 `n-button`。
+check(
+  "行尾的 `+` 是 naive-ui 的按钮",
+  (folderPlus?.getAttribute("class") ?? "").includes("n-button"),
+  folderPlus?.getAttribute("class") ?? "缺失",
+)
 
 const fileRow = rows.find((r) => r.textContent.includes("第一篇.html"))
 check("文件行也渲染了", fileRow !== undefined)
 check("文件行没有 `+` 按钮", fileRow?.querySelector('button[aria-label="新建"]') === null || fileRow === undefined)
 
+// 顶部那颗 `+` 在树之前（侧栏头在树上面），所以第一个就是它。
+// 它的尺寸现在由 naive-ui 的按钮内联变量给（`--n-height` / `--n-width`），
+// 所以量渲染出来的盒子，而不是找某个 Tailwind 类。
 const globalPlus = document.querySelector('button[aria-label="新建"]')
-const globalPlusInHeader = [...document.querySelectorAll('button[aria-label="新建"]')].some((b) =>
-  (b.getAttribute("class") ?? "").includes("size-6"),
+const globalPlusBox = globalPlus === null ? null : globalPlus.getBoundingClientRect()
+check(
+  "侧栏顶部存在全局 `+`（24px 见方那颗）",
+  globalPlus !== null &&
+    Math.abs(globalPlusBox.width - 24) < 0.5 &&
+    Math.abs(globalPlusBox.height - 24) < 0.5,
+  globalPlus === null ? "缺失" : `${globalPlusBox.width}×${globalPlusBox.height}`,
 )
-check("侧栏顶部存在全局 `+`（size-6 那个）", globalPlus !== null && globalPlusInHeader)
 
 // 折叠。断言落在 reka 的 `data-state` 与树的展开集合上，不去量几何 ——
 // 折叠动画期间量高度会读到过渡中的中间值，那种断言是脆的。

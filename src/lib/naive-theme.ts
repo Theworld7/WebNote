@@ -87,6 +87,13 @@ export const naiveThemeOverrides: GlobalThemeOverrides = {
     colorQuaternaryPressed: "var(--color-muted-strong)",
     // 禁用态：与界面上其它禁用按钮同档（半透 35%）。
     opacityDisabled: "0.35",
+    // 危险动作（删除）走项目自己的那一支红，而不是 naive-ui 的默认红。
+    colorError: "var(--destructive)",
+    colorHoverError: "color-mix(in srgb, var(--destructive) 88%, black)",
+    colorPressedError: "color-mix(in srgb, var(--destructive) 80%, black)",
+    borderError: "1px solid var(--destructive)",
+    borderHoverError: "1px solid var(--destructive)",
+    borderPressedError: "1px solid var(--destructive)",
   },
   Tooltip: {
     // 深底浅字的那枚气泡，与本项目原有的提示气泡同一套（`bg-foreground text-background`）。
@@ -98,5 +105,51 @@ export const naiveThemeOverrides: GlobalThemeOverrides = {
     fontSize: "0.75rem",
     // 原生气泡没有阴影（深底在浅底上已经分得开）。
     boxShadow: "none",
+  },
+  Dropdown: {
+    // 菜单项：13px 字、28px 高 —— 与树行、按钮同一套刻度，别让菜单跳一档。
+    fontSizeMedium: "0.8125rem",
+    optionHeightMedium: "1.75rem",
+    // 外框的圆角跟菜单项那一档（`--rad-md`），与原先 shadcn 的 `rounded-lg` 同一支。
+    borderRadius: "var(--rad-md)",
+    padding: "0.25rem",
+    // 菜单项的字色是正文色（原菜单项是次级字，但那是树里密度大时的折衷；
+    // 菜单是偶发出现的浮层，正文色更易读）。
+    optionTextColor: "var(--foreground)",
+    optionTextColorHover: "var(--foreground)",
+    // 悬停底：静面那一档。
+    optionColorHover: "var(--muted)",
+    // 分隔线是界，不是边（ADR-0025）。
+    dividerColor: "var(--color-line)",
+    // **替身主色**：naive 会拿主色去「算」一个派生色（选项被按下时的底色，
+    // `changeColor(primaryColor, { alpha })`）。它的算法要先解析颜色字符串，
+    // 而我们的主色是 `var(--color-brand)`（oklch）—— 解析不了，只能报错。
+    // 所以给这一个组件一份只用来算的替身，算出来的结果随即被下面的 token 覆盖。
+    // 这不是第二份调色板：替身只进那两处派生，露在界面上的颜色仍由 token 决定。
+    common: { primaryColor: "#000000" },
+    optionColorActive: "var(--color-muted-strong)",
+    optionTextColorActive: "var(--color-brand)",
+  },
+  Input: {
+    // 输入框的默认高度与字号：界面字 13px，高度给 32px（对话框里那一颗）。
+    fontSizeMedium: "0.8125rem",
+    heightMedium: "2rem",
+    borderRadius: "var(--rad-control)",
+    textColor: "var(--foreground)",
+    placeholderColor: "var(--muted-foreground)",
+    iconColor: "var(--muted-foreground)",
+    // 同 Dropdown：替身主色只为让 naive 算得动聚焦光环，光环本身仍走品牌色。
+    common: { primaryColor: "#000000" },
+    caretColor: "var(--color-brand)",
+    boxShadowFocus: "0 0 0 2px color-mix(in srgb, var(--color-brand) 20%, transparent)",
+  },
+  Dialog: {
+    // 标题 14px（界面字里那一档），内边距 16px，圆角走卡片那一档（`--rad-xl`）。
+    titleFontSize: "0.875rem",
+    padding: "1rem",
+    borderRadius: "var(--rad-xl)",
+    // 对话框是浮层：面是卡片色（`--card`），描边是分隔线那一支。
+    color: "var(--card)",
+    border: "1px solid var(--color-line)",
   },
 }

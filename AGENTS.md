@@ -42,7 +42,7 @@
   数据表的脏态只有注册表一处真源、标签侧按「这个界面能改到哪几张表」现算(0044)、
   画册的归桶(空值不聚合 / 单行平铺 / 多行折叠)只有 `lib/gallery` 一份、分节各写各的(0045)、
   文件的菜单只有一份:网页自己的右键菜单在窗口层被吃掉而 Monaco 例外,树行 `⋯` / 树行右键 /
-  标签右键共用 `FileMenuItems`,三个对话框目标共享在 `useTreeDialogs` 里(0046)、
+  标签右键共用一份菜单真源 `useFileMenu`,三个对话框目标共享在 `useTreeDialogs` 里(0046)、
   密钥块是一张卡一条凭据:掩码只是显示开关,明文躺在 `data-secret` 属性里、导出的可见文本
   永远是掩码、不做加密(0047)、窄屏(<900)下侧栏是盖在正文上的浮层且默认不出现、手机(<480)铺满
   而平板竖屏仍是一张卡片、宽屏那份收起偏好照旧落盘而浮层开合不记(0048)、触摸端按住 500ms
@@ -73,7 +73,11 @@
   界面一处都还没换)(0061)、
   窗口 chrome 是第一块换成 Naive UI 的区域(按钮走 `n-button`、提示走 `n-tooltip`、
   品牌名与字数走 `n-text`;主题经 `NaiveProvider` 把 token 映进去 —— 覆盖里一律
-  `var(--token)`,不抄色值;窗口三键与浏览器提醒条仍自绘)(0062),
+  `var(--token)`,不抄色值;窗口三键与浏览器提醒条仍自绘)(0062)、
+  左侧文件树区域是第二块换成 Naive UI 的区域(搜索走 `n-input`、按钮走 `n-button`、
+  菜单走 `n-dropdown`(手动触发、挂在应用根上、树行与标签共用一份选项)、提示走 `n-tooltip`、
+  新建 / 重命名 / 删除三个对话框走 `n-modal`;**树行仍手绘** —— `n-tree` 的 key 要求唯一,
+  而整合视图里同一张表会挂在好几篇笔记下)(0063),
   改对应行为前先读那篇。(0029 的标签位置已被 0033 取代,0034 的模态表单已被 0035 取代,0043
   里「导出字号是 px」那段已被 0050 取代,0047「密钥块只是显示开关」已被 0052 取代,
   0052「盐一生不变」已被 0053 收窄成「换口令时换盐」,0054 的「整块只有一组条件」与
@@ -182,15 +186,21 @@
 (挂真实编辑器,走 CDP 驱动),改写规则与紧凑化本身在 `parse-check`;动 HTML 块的沙箱文档 /
 高度探针 / 块里那张纸(画布底色与 `pinScheme`)→ `html-check`;动源码抽屉(打开 / 提交 / 取消)或抽屉里 Monaco 的配色
 (`lib/monaco-theme.ts`)→ `html-drawer-check`;动右键菜单(网页菜单的拦截与 Monaco 例外、
-`FileMenuItems` 的三处入口、`useTreeDialogs` 的共享目标,见 ADR-0046;标签右键多出的
+`useFileMenu` 那份选项的三处入口、`useTreeDialogs` 的共享目标,见 ADR-0046;标签右键多出的
 「关闭其他 / 左侧 / 右侧」与「先存再关」,见 ADR-0057)或触摸长按与按压底色
 (`composables/usePressHold.ts`、`lib/touch.ts` 的 `LONG_PRESS_MS`,见 ADR-0049)→
-`context-menu-check`(挂真实侧栏与标签,走 CDP 驱动);动密码本块(掩码 / 明文切换、复制、锁与解锁、加密落盘、导出只留指针,见 ADR-0052;换口令与口令的规矩,见 ADR-0053)→
+`context-menu-check`(挂真实侧栏与标签,走 CDP 驱动);动左侧文件树区域的 naive-ui 那一层
+(搜索框 / 按钮 / 菜单 / 对话框,见 ADR-0063)→ `context-menu-check`(菜单的内容与三处入口、
+长按、菜单背后的对话框)、`sidebar-check`(提示气泡与搜索框几何)、`tree-integration-check`
+(整合视图)、`create-check`(行尾的 `+`)、`menu-check`(配方族);这一层的自检页要挂
+`NaiveProvider`(它要 `provideTheme()` 给的主题上下文)与 `provideSettings()`,菜单本体
+`FileContextMenu` 也要挂上(侧栏可以收起,菜单却住在应用根上);动密码本块(掩码 / 明文切换、复制、锁与解锁、加密落盘、导出只留指针,见 ADR-0052;换口令与口令的规矩,见 ADR-0053)→
 `vault-check`(挂真实编辑器 + OPFS,走 CDP:真加解密 + 锁屏 + 明文不上屏 + 盘上是密文 + 换口令后旧口径作废、新口令解得开)与
 `parse-check` 的密码本往返样本与旧密钥块降级样本;动 Monaco 的
 按需加载(块内编辑态与源码抽屉的 loading 态,见 ADR-0017)→ `code-edit-check` 与
 `html-drawer-check` 的首次打开用例。
-**Naive UI 这一层(ADR-0061 / 0062)** —— 窗口 chrome 已经是第一块换过去的区域,所以除了类型门,
+**Naive UI 这一层(ADR-0061 / 0062 / 0063)** —— 窗口 chrome(0062)与左侧文件树区域(0063)
+是两块换过去的区域,所以除了类型门,
 还有一页自检:动标题栏里的 naive-ui 组件(按钮 / 提示 / 文字)→ `chrome-check`(第九节钉住
 「用的是 naive-ui」这件事本身:动作按钮是 `n-button`、品牌名与字数是 `n-text`、按钮仍是
 24px 见方、圆角是控件档)。动主题映射(`src/lib/naive-theme.ts` / `NaiveProvider.vue`)→

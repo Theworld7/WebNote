@@ -19,6 +19,9 @@ import { createApp, defineComponent, h, nextTick } from "vue"
 // 必须引应用样式表：断言查的是 Tailwind 类的计算几何，不引 style.css 这些类根本不存在。
 import "../src/style.css"
 import { TooltipProvider } from "../src/components/ui/tooltip/index.ts"
+import NaiveProvider from "../src/components/NaiveProvider.vue"
+import { provideSettings } from "../src/composables/useSettings.ts"
+import { provideTheme } from "../src/composables/useTheme.ts"
 import AppSidebar from "../src/components/AppSidebar.vue"
 import { provideWorkspace } from "../src/composables/useWorkspace.ts"
 
@@ -110,10 +113,15 @@ let workspace = null
 const Root = defineComponent({
   setup() {
     workspace = provideWorkspace()
+    // 侧栏已经是 naive-ui 的那层（按钮 / 下拉 / 输入框），所以主题壳与外观上下文都得在。
+    provideTheme(provideSettings())
     return () =>
-      h(TooltipProvider, null, {
+      h(NaiveProvider, null, {
         default: () =>
-          h("div", { style: "display:flex;height:100%" }, [h(AppSidebar, { width: 280 })]),
+          h(TooltipProvider, null, {
+            default: () =>
+              h("div", { style: "display:flex;height:100%" }, [h(AppSidebar, { width: 280 })]),
+          }),
       })
   },
 })
@@ -135,38 +143,34 @@ const rowOf = (name) => rows().find((d) => d.textContent.trim() === name)
  * 工作区行那颗按钮（未选目录时是「打开文件夹」，选完是目录名）。
  *
  * 不能用 `aside button` 取第一个 —— 侧栏顶部还有全局「新建」`+`（`aria-label="新建"`），
- * 它排在前面且没有 tooltip。这里按「有 tooltip 的那颗」定位，增删按钮都不会再让它错位。
+ * 它排在前面且没有 tooltip。这里按那颗按钮自己带的标记定位，增删按钮都不会再让它错位。
  */
 const workspaceButton = () =>
-  document.querySelector("aside [data-slot='tooltip-trigger']")
+  document.querySelector("aside [data-workspace-button]")
   ?? null
 
 /**
  * 读工作区按钮的 tooltip 文案。
  *
- * `expected` 是必须的：reka 的 tooltip 关掉后**不立刻卸载**，第二次 `focus()` 时
- * 「存在一个 `[role="tooltip"]`」马上成立，读到的是上一次的残留文案 —— 那样断言会随机
- * 通过或失败（实测三次里错一次）。所以这里等的是**文案变成期望值**，不是「tooltip 存在」。
+ * `expected` 是必须的：naive-ui 的浮层关掉后**不立刻卸载**，第二次悬停时
+ * 「存在一个 `.n-tooltip`」马上成立，读到的是上一次的残留文案 —— 那样断言会随机
+ * 通过或失败。所以这里等的是**文案变成期望值**，不是「tooltip 存在」。
  */
 async function workspaceTipText(expected) {
   const button = workspaceButton()
   if (button === null) throw new Error("找不到工作区按钮")
-  // 先失焦再聚焦：上一次调用结束时已经 `blur()`，但 reka 的打开是**异步**的，
-  // 紧接着再 `focus()` 可能被它判成「还是同一个焦点」而不重开。显式走一遍
-  // blur → 让出一帧 → focus，才是干净的一次打开。
-  button.blur()
-  await sleep(50)
-  button.focus()
+  // naive-ui 的提示是悬停触发的（`trigger="hover"`），所以派 mouseenter / mouseleave。
+  button.dispatchEvent(new MouseEvent("mouseenter"))
   const tip = await until(
     () => {
-      const el = document.querySelector('[role="tooltip"]')
+      const el = document.querySelector(".n-tooltip")
       return el !== null && el.textContent.trim() === expected ? el : null
     },
     `tooltip 文案为「${expected}」`,
   )
   const text = tip.textContent.trim()
-  button.blur()
-  await sleep(150)
+  button.dispatchEvent(new MouseEvent("mouseleave"))
+  await sleep(200)
   return text
 }
 
@@ -214,8 +218,13 @@ await nextTick()
 step("量几何")
 const input = document.querySelector('input[placeholder="搜索笔记…"]')
 if (input === null) throw new Error("找不到搜索输入框")
-/** 搜索框的可视外框：输入框的直接父节点就是那个 h-[30px] 圆角容器。 */
-const searchBox = input.parentElement
+/**
+ * 搜索框的可视外框：输入框外面那个圆角容器。
+ *
+ * 输入框本身是 naive-ui 的 `n-input`（自带一层壳），所以往上找两层才是那个
+ * h-[30px] 的圆角容器 —— 树行的宽度就是跟它对齐的。
+ */
+const searchBox = input.closest(".n-input").parentElement
 const aside = document.querySelector("aside")
 
 const rect = (el) => {

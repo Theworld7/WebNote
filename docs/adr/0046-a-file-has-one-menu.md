@@ -48,5 +48,13 @@ validation, as one started from the tree.
 ## Revisit if
 
 A fourth surface appears (a search result, a heading-nav entry) — the answer is to pass it through
-`FileMenuItems`, not to grow a second list. Or if Monaco ever needs the page menu suppressed too,
+the one list, not to grow a second one. Or if Monaco ever needs the page menu suppressed too,
 in which case the `.monaco-editor` exemption becomes a per-block decision rather than a global one.
+
+## Superseded in part (ADR-0063)
+
+The menu moved to Naive UI: `FileMenuItems.vue` is gone, and the actions now live in one list of
+options (`useFileMenu`) that a single `n-dropdown` renders — the tree row's `⋯`, the tree row's
+right click and the tab's right click all feed that list, so the "one menu" rule stands. The
+`surface` distinction is gone with the two reka trees it existed to bridge. The dialog is now an
+`n-modal` (`role="dialog"`, not `role="alertdialog"`).

@@ -354,8 +354,10 @@ CDP 驱动：`node design/cdp-dump.mjs http://localhost:1420/design/<名字>.htm
 可整页截图）。代码块那页想肉眼看深色下的观感，URL 上带 `?theme=dark` 收尾在深色外观。
 改到哪一层就跑哪一页，映射写在 [AGENTS.md](AGENTS.md)。
 
-标题栏（窗口 chrome）已经换成 Naive UI，`chrome-check` 的第九节钉着「用的是 naive-ui」这件事本身：
-动作按钮是 `n-button`、品牌名与字数是 `n-text`、按钮仍是 24px 见方、圆角是控件档。
+标题栏（窗口 chrome）与左侧文件树区域已经换成 Naive UI，`chrome-check` 的第九节钉着「用的是
+naive-ui」这件事本身：动作按钮是 `n-button`、品牌名与字数是 `n-text`、按钮仍是 24px 见方、
+圆角是控件档。文件树那一侧的取舍（为什么菜单是手动触发的 `n-dropdown`、为什么树行仍手绘）
+见 [docs/adr/0063](docs/adr/0063-the-file-tree-region-moves-to-naive-ui.md)。
 
 > `src/data/notes/**` 是本地私人的测试工作区，已从仓库排除。缺它时 `parse-check.html` 会改跑内置样本，
 > 不会因此变红。
