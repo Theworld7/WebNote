@@ -4,6 +4,7 @@ import { computed } from "vue"
 import {
   ArrowLeftToLineIcon,
   ArrowRightToLineIcon,
+  ClipboardCopyIcon,
   CopyIcon,
   FileDownIcon,
   FolderOpenIcon,
@@ -44,7 +45,7 @@ const props = defineProps<{
 
 const Item = computed(() => (props.surface === "context" ? ContextMenuItem : DropdownMenuItem))
 
-const { fs, root, exportMarkdown, exportMarkdownTree, tabs, closeTabsBeside } = useWorkspace()
+const { fs, root, markdownOfNote, exportMarkdown, exportMarkdownTree, tabs, closeTabsBeside } = useWorkspace()
 const { notify } = useToast()
 const { requestRename, requestRemove } = useTreeDialogs()
 
@@ -101,6 +102,26 @@ async function openInBrowser(): Promise<void> {
   const current = root.value
   if (driver === null || current === null) return
   await driver.openInBrowser(current, props.path)
+}
+
+/**
+ * 把这篇笔记的 Markdown 文本放进剪贴板。
+ *
+ * 转换与「导出为 Markdown」同一份口径（`markdownOfNote`），只是不出系统对话框 ——
+ * 菜单点完就关，想贴到别处时先落剪贴板最快。读不出来时那边已经写了 `fsError`。
+ */
+async function copyAsMarkdown(): Promise<void> {
+  const markdown = await markdownOfNote(props.path)
+  if (markdown === null) return
+  try {
+    await navigator.clipboard.writeText(markdown)
+  } catch (error) {
+    // 剪贴板被拒（窗口无焦点、权限策略）时什么都没发生，菜单也已经关了 —— 不说一声，
+    // 用户会以为 Markdown 在剪贴板里。
+    notify(`复制为 Markdown 失败：${describeError(error)}`, "error")
+    return
+  }
+  notify("已复制为 Markdown")
 }
 
 /** 把这篇笔记导出成 Markdown；取消（`false`）不提示。 */
@@ -190,6 +211,10 @@ const itemClass = "gap-2 text-13"
       </component>
       <div class="bg-border -mx-1 my-1 h-px" />
     </template>
+    <component v-if="isHtmlFile" :is="Item" :class="itemClass" @select="copyAsMarkdown">
+      <ClipboardCopyIcon class="size-3.5 text-muted-foreground" />
+      <span>复制为 Markdown</span>
+    </component>
     <component v-if="isHtmlFile" :is="Item" :class="itemClass" @select="exportAsMarkdown">
       <FileDownIcon class="size-3.5 text-muted-foreground" />
       <span>导出为 Markdown</span>
