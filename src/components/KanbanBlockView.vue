@@ -21,9 +21,9 @@ import {
   BlockMenu,
   MenuSection,
   MenuField,
+  MenuSelect,
   MenuSeparator,
   MENU_ITEM,
-  MENU_CONTROL,
   TOOL_PILL,
 } from "@/components/settings-menu"
 import { NOTICE_TEXT } from "@/components/ui/notice/recipes"
@@ -213,6 +213,9 @@ const groupSelection = computed({
   set: (value: string) => updateBlockSettings(props.block.id, { groupColumnId: value }),
 })
 
+/** 分组列下拉的选项：表里的每一列。 */
+const columnOptions = computed(() => columns.value.map((column) => ({ value: column.id, label: column.name })))
+
 /**
  * 上移/下移分组列:按当前生效顺序整体重写 groupOrder(交换口径在 `dt.swapInOrder`)。
  * 「未分组」列不参与。
@@ -271,15 +274,11 @@ function toggleField(column: DataColumn, checked: boolean): void {
             分组字段
           </MenuSection>
           <MenuField>
-            <select
+            <MenuSelect
               v-model="groupSelection"
-              :class="MENU_CONTROL"
-            >
-              <option value="">未选择(看板未分组)</option>
-              <option v-for="column in columns" :key="column.id" :value="column.id">
-                {{ column.name }}
-              </option>
-            </select>
+              empty-label="未选择(看板未分组)"
+              :options="columnOptions"
+            />
             <!-- 组序手排:选了分组列才出现;按当前生效顺序列出各组(不含「未分组」),
                  ↑↓ 即时写回 groupOrder。mt 与 select 拉开间距,px-1.5 对齐 select 的边框内文字。 -->
             <div v-if="props.block.groupColumnId !== ''" class="mt-1.5 space-y-0.5 px-1.5">

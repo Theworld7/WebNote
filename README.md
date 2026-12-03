@@ -272,7 +272,7 @@ pnpm icon           # 重算应用图标（改 design/icon/icon.tokens.json 之�
 | 前端 | Vue 3 + TypeScript（`strict` + `noUnusedLocals`，全项目零类型断言） |
 | 构建 | Vite + pnpm |
 | 样式 | Tailwind v4 + shadcn-vue（neutral 主题） |
-| 组件库 | Naive UI（**窗口 chrome 已换**，其余按区域推进 —— 见下） |
+| 组件库 | Naive UI（**窗口 chrome、左侧文件树、块内对话框与设置下拉已换**，其余按区域推进 —— 见下） |
 | 编辑器内核 | Monaco（源码抽屉 / 页面样式）、highlight.js（代码块）、mermaid（图块） |
 
 ### Naive UI（引入中）
@@ -282,6 +282,10 @@ pnpm icon           # 重算应用图标（改 design/icon/icon.tokens.json 之�
 [ADR-0061](docs/adr/0061-naive-ui-joins-as-an-on-demand-library.md)）。**窗口 chrome 是第一块**
  —— 标题栏里的按钮走 `n-button`、提示走 `n-tooltip`、品牌名与字数走 `n-text`（见
 [ADR-0062](docs/adr/0062-the-window-chrome-is-the-first-region-on-naive-ui.md)）。
+**块内是第三块** —— 块内八处对话框走 `n-modal`（经 `BlockDialog` 一层薄封装）、块设置菜单里的
+下拉走 `n-select`（经 `MenuSelect` 一处）；表单与格子里的单选格、代码块的语言选择仍是原生
+`<select>`，理由是键盘模型与焦点模型（见
+[ADR-0064](docs/adr/0064-block-dialogs-and-settings-dropdowns-move-to-naive-ui.md)）。
 
 接法是自动引入：模板里直接写组件名，脚本里直接用 API，两处都不用手写 import。
 
@@ -354,10 +358,12 @@ CDP 驱动：`node design/cdp-dump.mjs http://localhost:1420/design/<名字>.htm
 可整页截图）。代码块那页想肉眼看深色下的观感，URL 上带 `?theme=dark` 收尾在深色外观。
 改到哪一层就跑哪一页，映射写在 [AGENTS.md](AGENTS.md)。
 
-标题栏（窗口 chrome）与左侧文件树区域已经换成 Naive UI，`chrome-check` 的第九节钉着「用的是
+标题栏（窗口 chrome）、左侧文件树区域与块内已经换成 Naive UI，`chrome-check` 的第九节钉着「用的是
 naive-ui」这件事本身：动作按钮是 `n-button`、品牌名与字数是 `n-text`、按钮仍是 24px 见方、
 圆角是控件档。文件树那一侧的取舍（为什么菜单是手动触发的 `n-dropdown`、为什么树行仍手绘）
-见 [docs/adr/0063](docs/adr/0063-the-file-tree-region-moves-to-naive-ui.md)。
+见 [docs/adr/0063](docs/adr/0063-the-file-tree-region-moves-to-naive-ui.md)；块内那一侧的取舍
+（为什么对话框经一层薄封装、为什么四处单选格仍是原生 `<select>`）见
+[docs/adr/0064](docs/adr/0064-block-dialogs-and-settings-dropdowns-move-to-naive-ui.md)。
 
 > `src/data/notes/**` 是本地私人的测试工作区，已从仓库排除。缺它时 `parse-check.html` 会改跑内置样本，
 > 不会因此变红。

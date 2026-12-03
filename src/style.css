@@ -1064,3 +1064,25 @@ svg.size-4 {
         scroll-behavior: auto !important;
     }
 }
+
+/**
+ * naive-ui 的全局 preflight（`n-global`）里有 `body { margin; font-size; font-family;
+ * line-height }` 这一条。**那套样式只在页面里没有 `NConfigProvider` 时才会被注入** ——
+ * naive-ui 的 `useStyle` 在没有 provider 的情况下会顺手挂上它（见 `node_modules/naive-ui/es/
+ * _mixins/use-style.mjs`），而它会把 body 的字体与字号换成 naive 自带的那一套：
+ * 字体栈是 `v-sans, system-ui, …`，字号写死 14px。
+ *
+ * 本项目的字体栈只有一份（ADR-0027），根字号由「基础字号」偏好缩放（ADR-0043）——
+ * 那套值一旦被 preflight 盖掉，整页排版的缩放就断了。所以这里用更高的特异性把它按回去：
+ * `html body` 比 `body` 多一层，特异性更高，且**不放在 `@layer` 里**（分层规则压不过
+ * 未分层的规则）。
+ *
+ * 应用本身挂着 `NaiveProvider`（preflight 被禁用），这条是给自检页与将来可能的独立页面
+ * 兜底 —— 那样的页面若渲染了 naive 组件，字体不该被它顺手改掉。
+ */
+html body {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: inherit;
+    line-height: inherit;
+}

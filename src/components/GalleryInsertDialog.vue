@@ -1,15 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue"
 import { DatabaseIcon, PlusIcon } from "@lucide/vue"
-import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
+import BlockDialog from "@/components/BlockDialog.vue"
 import { Input } from "@/components/ui/input"
 import PassphraseFields from "@/components/PassphraseFields.vue"
 import { useWorkspace } from "@/composables/useWorkspace"
 import { fileStem } from "@/lib/fs/policy"
 import { fileName } from "@/lib/paths"
 import { passphraseProblem } from "@/lib/vault"
-import { BTN_TEXT } from "@/components/ui/button/recipes"
 
 /**
  * 插引用块前的「选表」对话框(插入与转换共用)。
@@ -113,18 +111,14 @@ async function confirm() {
 </script>
 
 <template>
-  <AlertDialog :open="open" @update:open="emit('close')">
-    <AlertDialogContent class="max-w-sm" @open-auto-focus.prevent>
-      <AlertDialogHeader>
-        <AlertDialogTitle class="text-14">
-          选择数据表
-        </AlertDialogTitle>
-        <AlertDialogDescription class="text-12">
-          {{ KIND_LABEL[kind] }}展示一张数据表的数据 —— 挑工作区里已有的,或新建一张。
-        </AlertDialogDescription>
-      </AlertDialogHeader>
-
-      <div class="max-h-56 space-y-0.5 overflow-y-auto rounded-md border border-line p-1">
+  <BlockDialog
+    :open="open"
+    title="选择数据表"
+    :description="`${KIND_LABEL[kind]}展示一张数据表的数据 —— 挑工作区里已有的,或新建一张。`"
+    :width="24"
+    @update:open="(value: boolean) => { if (!value) emit('close') }"
+  >
+    <div class="max-h-56 space-y-0.5 overflow-y-auto rounded-md border border-line p-1">
         <label
           v-for="option in tableOptions"
           :key="option.path"
@@ -170,12 +164,9 @@ async function confirm() {
         <PassphraseFields v-model:passphrase="passphrase" v-model:confirm="passphraseConfirm" />
       </template>
 
-      <AlertDialogFooter>
-        <AlertDialogCancel as-child>
-          <Button variant="ghost" size="sm" :class="BTN_TEXT">取消</Button>
-        </AlertDialogCancel>
-        <Button size="sm" :class="BTN_TEXT" @click="confirm">插入</Button>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>
+    <template #action>
+      <n-button size="small" quaternary @click="emit('close')">取消</n-button>
+      <n-button size="small" type="primary" @click="confirm">插入</n-button>
+    </template>
+  </BlockDialog>
 </template>

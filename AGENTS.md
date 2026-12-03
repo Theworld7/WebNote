@@ -77,12 +77,17 @@
   左侧文件树区域是第二块换成 Naive UI 的区域(搜索走 `n-input`、按钮走 `n-button`、
   菜单走 `n-dropdown`(手动触发、挂在应用根上、树行与标签共用一份选项)、提示走 `n-tooltip`、
   新建 / 重命名 / 删除三个对话框走 `n-modal`;**树行仍手绘** —— `n-tree` 的 key 要求唯一,
-  而整合视图里同一张表会挂在好几篇笔记下)(0063),
+  而整合视图里同一张表会挂在好几篇笔记下)(0063)、
+  块内是第三块换成 Naive UI 的区域(块内八处对话框走 `n-modal` 且经 `BlockDialog` 一层
+  薄封装、块设置菜单里的下拉走 `n-select` 且经 `MenuSelect` 一处;**表单里的单选格、
+  数据表编辑页的格子、代码块的语言选择、提示条里的「重新选择数据表」仍是原生
+  `<select>`** —— 理由是键盘模型与焦点模型,不是观感)(0064),
   改对应行为前先读那篇。(0029 的标签位置已被 0033 取代,0034 的模态表单已被 0035 取代,0043
   里「导出字号是 px」那段已被 0050 取代,0047「密钥块只是显示开关」已被 0052 取代,
   0052「盐一生不变」已被 0053 收窄成「换口令时换盐」,0054 的「整块只有一组条件」与
   「筛选条上的 `12 / 40 行`」已被 0055 取代,0038 的「只在关窗写」已被 0060 收窄成
-  「展开集即点即记」)
+  「展开集即点即记」,0020「原生 select 的弹层靠底色与 option 上色」已被 0064 收窄成
+  「只剩表单与格子那四处」)
 
 ## 验证
 
@@ -199,8 +204,8 @@
 `parse-check` 的密码本往返样本与旧密钥块降级样本;动 Monaco 的
 按需加载(块内编辑态与源码抽屉的 loading 态,见 ADR-0017)→ `code-edit-check` 与
 `html-drawer-check` 的首次打开用例。
-**Naive UI 这一层(ADR-0061 / 0062 / 0063)** —— 窗口 chrome(0062)与左侧文件树区域(0063)
-是两块换过去的区域,所以除了类型门,
+**Naive UI 这一层(ADR-0061 / 0062 / 0063 / 0064)** —— 窗口 chrome(0062)、左侧文件树区域(0063)
+与块内(0064:块内对话框 + 设置菜单的下拉)是三块换过去的区域,所以除了类型门,
 还有一页自检:动标题栏里的 naive-ui 组件(按钮 / 提示 / 文字)→ `chrome-check`(第九节钉住
 「用的是 naive-ui」这件事本身:动作按钮是 `n-button`、品牌名与字数是 `n-text`、按钮仍是
 24px 见方、圆角是控件档)。动主题映射(`src/lib/naive-theme.ts` / `NaiveProvider.vue`)→
@@ -208,6 +213,15 @@
 (它要 `provideTheme()` 给的主题上下文,缺了会抛错)。
 动这层时记住三件事:组件类型不靠构建生成(新组件立刻就有类型)、`useMessage` 等五个 API
 缺 provider 会**抛错**并让整块不渲染、Vue 自己的 API(`ref` 等)**不会**被自动导入。
+动块内对话框(`src/components/BlockDialog.vue` 与那八处调用点:书签的编辑与删除、歌单的加歌
+与新建、画册的选表、密码本的配置图标、数据表与账目的删行确认)→ `bookmark-select-check`、
+`playlist-edit-check`、`ledger-edit-check`、`vault-check`、`data-table-check`;动设置菜单里的
+下拉(`src/components/settings-menu/MenuSelect.vue` 与画册 / 订阅 / 看板 / 歌单 / 书签 / 账目
+六个块的设置菜单)→ `ledger-filter-check`(下拉是按 naive 的面板操作的,断言里
+`filterSelects()` 找的是 `.n-base-selection`)、`gallery-select-check`、`menu-check`。
+**自检页若渲染了 naive 组件就必须挂 `NaiveProvider`**:没有 provider 时 naive 会注入全局
+preflight(`n-global`),把 body 的字体与字号换成它自己那套 —— `src/style.css` 末尾有一条
+`html body` 兜底,但兜底只保字体与字号,主题色仍要靠 provider 给。
 自检页清单见 README「自检」一节,每页具体断言读该页脚本里的 `check(...)` 用例。
 
 ## 写代码

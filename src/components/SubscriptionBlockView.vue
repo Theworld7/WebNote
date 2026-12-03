@@ -38,8 +38,8 @@ import {
 import {
   BlockMenu,
   MenuSection,
+  MenuSelect,
   MenuSeparator,
-  MENU_CONTROL,
   MENU_FIELD,
   MENU_HINT,
   TOOL_PILL,
@@ -210,10 +210,11 @@ function roleValue(role: SubscriptionRole): string {
   return props.block[SUBSCRIPTION_ROLE_FIELDS[role]]
 }
 
-function setRole(role: SubscriptionRole, event: Event): void {
-  const target = event.target
-  if (!(target instanceof HTMLSelectElement)) return
-  const value = target.value
+/** 下拉的选项：表里的每一列。 */
+const columnOptions = computed(() => columns.value.map((column) => ({ value: column.id, label: column.name })))
+
+/** 选定某一列作为某个角色。空串 = 回到「自动识别」。 */
+function setRole(role: SubscriptionRole, value: string): void {
   switch (role) {
     case "name":
       updateBlockSettings(props.block.id, { nameColumnId: value })
@@ -269,10 +270,12 @@ function setRole(role: SubscriptionRole, event: Event): void {
           <MenuSection>字段映射</MenuSection>
           <div v-for="item in ROLE_ITEMS" :key="item.role" :class="MENU_FIELD">
             <div class="mb-0.5 text-11 text-muted-foreground">{{ item.label }}</div>
-            <select :class="MENU_CONTROL" :value="roleValue(item.role)" @change="setRole(item.role, $event)">
-              <option value="">自动识别</option>
-              <option v-for="column in columns" :key="column.id" :value="column.id">{{ column.name }}</option>
-            </select>
+            <MenuSelect
+              :model-value="roleValue(item.role)"
+              empty-label="自动识别"
+              :options="columnOptions"
+              @update:model-value="(value: string) => setRole(item.role, value)"
+            />
           </div>
           <MenuSeparator />
           <div :class="MENU_HINT">

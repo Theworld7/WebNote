@@ -143,6 +143,55 @@ export const naiveThemeOverrides: GlobalThemeOverrides = {
     caretColor: "var(--color-brand)",
     boxShadowFocus: "0 0 0 2px color-mix(in srgb, var(--color-brand) 20%, transparent)",
   },
+  Card: {
+    // 块内对话框（ADR-0064）用 `n-modal` 的卡片形态：Card 只留外壳 ——
+    // 面、描边、圆角；内容区与底部按钮组都由 `BlockDialog` 自绘，所以内边距归零
+    // （Card 的 padding 是「上 左右 下」一串，置 0 后 content 与 footer 都不再自带留白）。
+    paddingSmall: "0",
+    paddingMedium: "0",
+    paddingLarge: "0",
+    paddingHuge: "0",
+    // 圆角走「块」那一档（`--rad-block`）—— 与原先 shadcn 对话框的 `rounded-block` 同一支。
+    borderRadius: "var(--rad-block)",
+    // 面是卡片色，描边是分隔线那一支（ADR-0025：描边是边界，分隔线是界）。
+    color: "var(--card)",
+    borderColor: "var(--color-line)",
+  },
+  Select: {
+    // 设置菜单里的下拉（`MenuSelect`，ADR-0064）与几处表单里的选择格都用它。
+    // 面板的底色、圆角都走 popover 那一档（common 里已映）。
+    menuBoxShadow: "var(--elev-pop)",
+    // 替身主色：与 `Dropdown` / `Input` 同一手法（ADR-0063）—— naive 会拿主色去算派生色，
+    // 而我们的主色是 `var(--color-brand)`，它解析不了。这份替身只进派生计算，
+    // 露在界面上的颜色仍由下面的 token 决定。
+    common: { primaryColor: "#000000" },
+    peers: {
+      InternalSelection: {
+        // **替身主色也给 peer 一份**：peer 主题的 self 会在合并覆盖**之前**先跑一遍，
+        // 那一步里 `changeColor(primaryColor, { alpha: .2 })` 就要把主色解析成颜色 ——
+        // 全局的 `var(--color-brand)` 解析不了，算完就抛错，组件直接不渲染。
+        // peer 自己的 common 覆盖是唯一能在那之前换掉主色的地方。
+        common: { primaryColor: "#000000" },
+        // 下面两处光环在 peer 的 self 里也算不出来，直接写死成 `color-mix`。
+        boxShadowFocus: "0 0 0 2px color-mix(in srgb, var(--color-brand) 20%, transparent)",
+        boxShadowActive: "0 0 0 2px color-mix(in srgb, var(--color-brand) 20%, transparent)",
+        // 描边：常态是边界那一支，聚焦 / 悬停转品牌色（ADR-0025）。
+        border: "1px solid var(--border)",
+        borderHover: "1px solid var(--color-brand)",
+        borderActive: "1px solid var(--color-brand)",
+        borderFocus: "1px solid var(--color-brand)",
+        caretColor: "var(--color-brand)",
+        loadingColor: "var(--color-brand)",
+        // 菜单里的下拉是界面里最小的那一档字（12px），高度给 26px。
+        fontSizeSmall: "0.75rem",
+        heightSmall: "1.625rem",
+        borderRadius: "var(--rad-control)",
+        textColor: "var(--foreground)",
+        color: "var(--background)",
+        placeholderColor: "var(--muted-foreground)",
+      },
+    },
+  },
   Dialog: {
     // 标题 14px（界面字里那一档），内边距 16px，圆角走卡片那一档（`--rad-xl`）。
     titleFontSize: "0.875rem",

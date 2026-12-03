@@ -5,14 +5,7 @@ import type { ComponentPublicInstance } from "vue"
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue"
 import { ImagePlusIcon, PencilIcon, PlusIcon, Settings2Icon, Trash2Icon, XIcon } from "@lucide/vue"
 import { Button } from "@/components/ui/button"
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import BlockDialog from "@/components/BlockDialog.vue"
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -28,11 +21,10 @@ import {
   BlockMenu,
   MenuSection,
   MenuField,
+  MenuSelect,
   MenuSeparator,
-  MENU_CONTROL,
   TOOL_PILL_ELEVATED,
 } from "@/components/settings-menu"
-import { BTN_DIALOG } from "@/components/ui/button/recipes"
 
 /**
  * 书签块:把一张数据表的每一行渲染成一张横向信息卡 —— 左图标,右侧名称与域名。
@@ -430,6 +422,22 @@ const FIELD = "w-full rounded border border-line bg-transparent px-1.5 py-1 text
 
 const COLUMN_COUNTS = [1, 2, 3, 4, 5, 6] as const
 
+/** 设置菜单里几个下拉的选项：表里的列，以及列数的几档。 */
+const columnOptions = computed(() => columns.value.map((column) => ({ value: column.id, label: column.name })))
+
+/** 分组那个下拉：图片列的值是 data URI，当不了分组依据，不列。 */
+const groupColumnOptions = computed(() =>
+  columns.value
+    .filter((column) => column.type !== "image")
+    .map((column) => ({ value: column.id, label: column.name })),
+)
+
+/** 列数那个下拉：「响应式列数」恒是第一支，其余是定宽的几档。 */
+const columnCountOptions = computed(() => [
+  { value: "auto", label: "响应式列数" },
+  ...COLUMN_COUNTS.map((count) => ({ value: String(count), label: `${count} 列` })),
+])
+
 function setColumns(value: "auto" | number) {
   updateBlockSettings(props.block.id, { columns: value })
 }
@@ -501,12 +509,7 @@ const columnsSelection = computed({
             名称列
           </MenuSection>
           <MenuField>
-            <select v-model="nameSelection" :class="MENU_CONTROL">
-              <option value="">未设置</option>
-              <option v-for="column in columns" :key="`name-${column.id}`" :value="column.id">
-                {{ column.name }}
-              </option>
-            </select>
+            <MenuSelect v-model="nameSelection" empty-label="未设置" :options="columnOptions" />
           </MenuField>
 
           <MenuSeparator />
@@ -514,12 +517,7 @@ const columnsSelection = computed({
             链接列
           </MenuSection>
           <MenuField>
-            <select v-model="urlSelection" :class="MENU_CONTROL">
-              <option value="">未设置</option>
-              <option v-for="column in columns" :key="`url-${column.id}`" :value="column.id">
-                {{ column.name }}
-              </option>
-            </select>
+            <MenuSelect v-model="urlSelection" empty-label="未设置" :options="columnOptions" />
           </MenuField>
 
           <MenuSeparator />
@@ -527,12 +525,7 @@ const columnsSelection = computed({
             图标列
           </MenuSection>
           <MenuField>
-            <select v-model="iconSelection" :class="MENU_CONTROL">
-              <option value="">按链接派生</option>
-              <option v-for="column in columns" :key="`icon-${column.id}`" :value="column.id">
-                {{ column.name }}
-              </option>
-            </select>
+            <MenuSelect v-model="iconSelection" empty-label="按链接派生" :options="columnOptions" />
           </MenuField>
 
           <MenuSeparator />
@@ -540,12 +533,7 @@ const columnsSelection = computed({
             分组
           </MenuSection>
           <MenuField>
-            <select v-model="groupSelection" :class="MENU_CONTROL">
-              <option value="">不分组</option>
-              <option v-for="column in columns.filter((c) => c.type !== 'image')" :key="`group-${column.id}`" :value="column.id">
-                {{ column.name }}
-              </option>
-            </select>
+            <MenuSelect v-model="groupSelection" empty-label="不分组" :options="groupColumnOptions" />
           </MenuField>
 
           <MenuSeparator />
@@ -553,10 +541,7 @@ const columnsSelection = computed({
             布局
           </MenuSection>
           <MenuField>
-            <select v-model="columnsSelection" :class="MENU_CONTROL">
-              <option value="auto">响应式列数</option>
-              <option v-for="count in COLUMN_COUNTS" :key="count" :value="String(count)">{{ count }} 列</option>
-            </select>
+            <MenuSelect v-model="columnsSelection" :options="columnCountOptions" />
           </MenuField>
         </BlockMenu>
       </DropdownMenu>
@@ -639,15 +624,15 @@ const columnsSelection = computed({
 
     <!-- 编辑书签的模态框:添加与编辑共用一个框,标题随 isAdding 摆。表单按列类型
          铺开数据表的全部字段 —— 块的名称/链接/图标设置只决定卡片怎么取字段,
-         不限制这里能改哪些列。三个按钮用普通 Button —— reka 自带的「点击即关框」
-         回调会先清状态,保存逻辑需要自己掌控关框时机(与关标签确认框同一手法)。
-         Esc 走 onOpenChange(false)。 -->
-    <AlertDialog :open="editingId !== ''" @update:open="(open: boolean) => !open && closeEdit()">
-      <AlertDialogContent class="w-[22.5rem] max-w-[calc(100vw-2rem)] rounded-block p-5 shadow-pop ring-1 ring-line/70">
-        <AlertDialogHeader>
-          <AlertDialogTitle>{{ isAdding ? "添加书签" : "编辑书签" }}</AlertDialogTitle>
-        </AlertDialogHeader>
-        <div class="flex max-h-[55vh] flex-col gap-2.5 overflow-y-auto pt-0.5 pr-0.5">
+         不限制这里能改哪些列。关框时机由本组件自己掌控:保存逻辑要先落盘再关
+         (与关标签确认框同一手法)。Esc 走 update:open(false)。 -->
+    <BlockDialog
+      :open="editingId !== ''"
+      :title="isAdding ? '添加书签' : '编辑书签'"
+      :width="22.5"
+      @update:open="(open: boolean) => !open && closeEdit()"
+    >
+      <div class="flex max-h-[55vh] flex-col gap-2.5 overflow-y-auto pt-0.5 pr-0.5">
           <div v-for="column in columns" :key="column.id">
             <span class="block pb-1 text-11 text-muted-foreground">{{ column.name }}</span>
 
@@ -727,29 +712,25 @@ const columnsSelection = computed({
             >
           </div>
         </div>
-        <AlertDialogFooter class="mx-0 mb-0 gap-2 rounded-none border-t-0 bg-transparent p-0 pt-3">
-          <Button variant="ghost" :class="BTN_DIALOG" @click="closeEdit">取消</Button>
-          <Button :class="BTN_DIALOG" @click="saveEdit">保存</Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+        <template #action>
+          <n-button size="small" quaternary @click="closeEdit">取消</n-button>
+          <n-button size="small" type="primary" @click="saveEdit">保存</n-button>
+        </template>
+      </BlockDialog>
 
     <!-- 删除确认:删的是盘上数据表里的一行,没有撤销;表被多篇笔记共用时,
          别处也会跟着少一行,得先说清楚。 -->
-    <AlertDialog :open="deletingId !== ''" @update:open="(open: boolean) => !open && closeDelete()">
-      <AlertDialogContent class="w-[18.75rem] rounded-block p-5 shadow-pop ring-1 ring-line/70">
-        <AlertDialogHeader>
-          <AlertDialogTitle>删除书签</AlertDialogTitle>
-          <AlertDialogDescription class="text-12">
-            「{{ deletingName === "" ? "未命名书签" : deletingName }}」将从数据表中删除，此操作不可恢复。
-            表被多篇笔记共用时，别处也会跟着少一行。
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter class="mx-0 mb-0 gap-2 rounded-none border-t-0 bg-transparent p-0 pt-3">
-          <Button variant="ghost" :class="BTN_DIALOG" @click="closeDelete">取消</Button>
-          <Button variant="destructive" :class="BTN_DIALOG" @click="confirmDelete">删除</Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <BlockDialog
+      :open="deletingId !== ''"
+      title="删除书签"
+      :description="`「${deletingName === '' ? '未命名书签' : deletingName}」将从数据表中删除，此操作不可恢复。表被多篇笔记共用时，别处也会跟着少一行。`"
+      :width="18.75"
+      @update:open="(open: boolean) => !open && closeDelete()"
+    >
+      <template #action>
+        <n-button size="small" quaternary @click="closeDelete">取消</n-button>
+        <n-button size="small" type="error" @click="confirmDelete">删除</n-button>
+      </template>
+    </BlockDialog>
   </ReferenceBlockShell>
 </template>
