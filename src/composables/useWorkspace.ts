@@ -1361,6 +1361,29 @@ function createWorkspace() {
   }
 
   /**
+   * 读出这篇笔记的 Markdown 文本（不落盘，交给调用方处置）。
+   *
+   * 与 `exportMarkdown` 同一份口径 —— 同一批块（已打开的用内存里那份）、同样先把引用的
+   * 数据表读进内存，区别只在结果不出系统对话框。读不出来时写 `fsError` 并返回 `null`。
+   */
+  async function markdownOfNote(path: string): Promise<string | null> {
+    const driver = fs.value
+    const current = root.value
+    if (driver === null || current === null) return null
+
+    let blocks: readonly Block[]
+    try {
+      blocks = await blocksOf(driver, current, path)
+    } catch (error) {
+      fsError.value = `读取「${fileName(path)}」失败：${describeError(error)}`
+      return null
+    }
+
+    await registry.value?.preload(refPathsOf(blocks))
+    return blocksToMarkdown(blocks, lookupTable)
+  }
+
+  /**
    * 把一篇笔记导出成 Markdown。
    *
    * 引用块要写成数据表快照，所以先把引用的表读进内存 —— 与保存时的顺序一致。
@@ -2949,6 +2972,7 @@ function createWorkspace() {
     createNoteIn,
     createFolderIn,
     createTableIn,
+    markdownOfNote,
     exportMarkdown,
     exportMarkdownTree,
     importMarkdownInto,

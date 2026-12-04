@@ -5,6 +5,7 @@ import { computed, h, ref } from "vue"
 import {
   ArrowLeftToLineIcon,
   ArrowRightToLineIcon,
+  ClipboardCopyIcon,
   CopyIcon,
   FileDownIcon,
   FolderOpenIcon,
@@ -83,7 +84,7 @@ export function menuIcon(component: Component) {
  */
 export function useFileMenuOptions() {
   const { target } = useFileMenu()
-  const { fs, root, exportMarkdown, exportMarkdownTree, tabs, closeTabsBeside } = useWorkspace()
+  const { fs, root, markdownOfNote, exportMarkdown, exportMarkdownTree, tabs, closeTabsBeside } = useWorkspace()
   const { notify } = useToast()
   const { requestRename, requestRemove } = useTreeDialogs()
 
@@ -137,7 +138,10 @@ export function useFileMenuOptions() {
         if (isHtmlFile.value) list.push({ key: "open-browser", label: "用浏览器打开", icon: menuIcon(GlobeIcon) })
         list.push({ type: "divider", key: "divider-desktop" })
       }
-      if (isHtmlFile.value) list.push({ key: "export-file", label: "导出为 Markdown", icon: menuIcon(FileDownIcon) })
+      if (isHtmlFile.value) {
+        list.push({ key: "copy-markdown", label: "复制为 Markdown", icon: menuIcon(ClipboardCopyIcon) })
+        list.push({ key: "export-file", label: "导出为 Markdown", icon: menuIcon(FileDownIcon) })
+      }
       list.push(
         { key: "rename", label: "重命名", icon: menuIcon(PencilIcon) },
         { key: "remove", label: "删除", icon: menuIcon(TrashIcon) },
@@ -204,6 +208,26 @@ export function useFileMenuOptions() {
     await closeTabsBeside(item.path, side)
   }
 
+  /**
+   * 把这篇笔记的 Markdown 文本放进剪贴板。
+   *
+   * 转换与「导出为 Markdown」同一份口径（`markdownOfNote`），只是不出系统对话框 ——
+   * 菜单点完就关，想贴到别处时先落剪贴板最快。读不出来时那边已经写了 `fsError`。
+   */
+  async function copyAsMarkdown(path: string): Promise<void> {
+    const markdown = await markdownOfNote(path)
+    if (markdown === null) return
+    try {
+      await navigator.clipboard.writeText(markdown)
+    } catch (error) {
+      // 剪贴板被拒（窗口无焦点、权限策略）时什么都没发生，菜单也已经关了 —— 不说一声，
+      // 用户会以为 Markdown 在剪贴板里。
+      notify(`复制为 Markdown 失败：${describeError(error)}`, "error")
+      return
+    }
+    notify("已复制为 Markdown")
+  }
+
   /** 选中某一项之后做什么。菜单已经关掉了，所以这里可以放心地做慢动作。 */
   async function run(key: string): Promise<void> {
     const item = current.value
@@ -226,6 +250,9 @@ export function useFileMenuOptions() {
         return
       case "open-browser":
         await openInBrowser(item.path)
+        return
+      case "copy-markdown":
+        await copyAsMarkdown(item.path)
         return
       case "export-folder":
         await exportFolderAsMarkdown(item.path)
