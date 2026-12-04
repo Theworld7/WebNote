@@ -111,3 +111,66 @@ jobs:
           name: 玉简 ${{ github.ref_name }}
           files: staging/*
           fail_on_unmatched_files: true
+
+  # macOS。排 Windows 之后跑：两个 job 并发建同一个 release 会撞（一个建、一个改），
+  # 串行之后第二个 job 只是往已存在的 release 里补资产。
+  # 产物是一份 universal 的 dmg（Apple Silicon 与 Intel 都能装），不打两个架构的包 ——
+  # 同一个 dmg 覆盖两种机器，下载页上只有一条 Mac 链接。
+  #
+  # 没有接 Apple 签名（仓库里没有那套 secrets），所以这份 dmg 是未签名的：首次打开要在
+  # 「系统设置 → 隐私与安全性」里放行一次。要签名的话得先在仓库里备好 APPLE_* 那批 secrets。
+  macos:
+    needs: windows
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.3.4
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # universal 要把两个架构的 target 都装上，否则 tauri 只会编出本机那一种。
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm tauri build --target universal-apple-darwin
+
+      # 与 Windows 同一套归名口径：productName 是「玉简」，落盘前统一成 ASCII。
+      - name: 归一化产物名
+        shell: bash
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "tag $GITHUB_REF_NAME 与 tauri.conf.json 的 $version 不一致" >&2
+            exit 1
+          fi
+          # bundle/ 下会攒着历史版本，必须按版本号取，否则会把旧包当成新包发出去
+          shopt -s nullglob
+          dmgs=(src-tauri/target/universal-apple-darwin/release/bundle/dmg/*_"${version}"_universal.dmg)
+          if [ "${#dmgs[@]}" -ne 1 ]; then
+            echo "产物数量不对：dmg=${#dmgs[@]}" >&2
+            exit 1
+          fi
+          mkdir -p staging
+          cp "${dmgs[0]}" "staging/WebNote_${version}_universal.dmg"
+          ls -l staging
+
+      - name: 发布 macOS 产物
+        if: github.event_name == 'push' || github.event.inputs.publish == 'true'
+        uses: softprops/action-gh-release@v3
+        with:
+          name: 玉简 ${{ github.ref_name }}
+          files: staging/*
+          fail_on_unmatched_files: true
