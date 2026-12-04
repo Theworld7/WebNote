@@ -42,7 +42,7 @@ const target = ref<FileMenuTarget | null>(null)
 const show = ref(false)
 const x = ref(0)
 const y = ref(0)
-/** 贴着触发物的那一端：行尾的 `⋯` 右对齐，右键菜单则从光标处往右展开。 */
+/** 贴着触发物的那一端：树行菜单一律右对齐（贴着行的右缘），标签的右键从光标处往右展开。 */
 const placement = ref<"bottom-start" | "bottom-end">("bottom-start")
 
 export function useFileMenu() {

@@ -130,7 +130,7 @@ function treeRow(name) {
 }
 
 /** 派一次真实右键。reka 的 trigger 只认 DOM 事件，构造函数的合成事件同样是 DOM 事件。 */
-function rightClick(element) {
+function rightClick(element, clientX) {
   const rect = element.getBoundingClientRect()
   return element.dispatchEvent(
     new MouseEvent("contextmenu", {
@@ -138,7 +138,7 @@ function rightClick(element) {
       cancelable: true,
       button: 2,
       buttons: 2,
-      clientX: Math.round(rect.left + 12),
+      clientX: clientX ?? Math.round(rect.left + 12),
       clientY: Math.round(rect.top + 8),
     }),
   )
@@ -182,6 +182,35 @@ check("菜单里是文件那一套动作（重命名 / 删除）",
   fileItems.includes("重命名") && fileItems.includes("删除"), JSON.stringify(fileItems))
 check("桌面端才有的动作也在（复制路径 / 在文件管理器里定位）",
   fileItems.includes("复制路径") && fileItems.includes("打开所在位置"), JSON.stringify(fileItems))
+
+// 菜单**不跟光标走**：落点贴着这一行的右缘往下（与行尾 `⋯` 同一处），
+// 右键点在行的哪里都是这一处 —— 跟光标走的话，下面第二次点击会差出将近整行宽。
+function menuBox() {
+  return document.querySelector(".n-dropdown-menu")?.getBoundingClientRect() ?? null
+}
+function anchoredAtRow(row) {
+  const menu = menuBox()
+  if (menu === null) return false
+  const rect = row.getBoundingClientRect()
+  // 下拉自己带一小段离触发物的间距（`n-dropdown` 的 offset），所以上缘只要求落在行的下缘
+  // 下方那一小段里，而不是逐像素相等。
+  const gap = menu.top - rect.bottom
+  return Math.abs(menu.right - rect.right) <= 2 && gap >= 0 && gap <= 12
+}
+function boxText() {
+  const menu = menuBox()
+  const rect = fileRow.getBoundingClientRect()
+  return menu === null
+    ? "（菜单不在）"
+    : `菜单 right=${menu.right.toFixed(1)} top=${menu.top.toFixed(1)}；行 right=${rect.right.toFixed(1)} bottom=${rect.bottom.toFixed(1)}`
+}
+check("右键菜单贴着行的右缘往下弹", anchoredAtRow(fileRow), boxText())
+document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+await settle()
+await untilGone(".n-dropdown-menu", "关掉第一次的右键菜单")
+rightClick(fileRow, Math.round(fileRow.getBoundingClientRect().right - 4))
+await settle()
+check("右键点在行的另一头，菜单落点不变", anchoredAtRow(fileRow), boxText())
 
 // 点菜单项走的是真对话框：重命名那一路在 AppSidebar 里，两处入口共用 `useTreeDialogs`。
 // 菜单项的选择走 reka 的 `click`（MenuItemImpl 的 onClick = handleSelect），不是 pointer 序列。

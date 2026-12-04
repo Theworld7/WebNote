@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DropdownOption } from "naive-ui"
 import type { CreateTarget, FileNode, TreeTarget } from "@/types/workspace"
-import { computed } from "vue"
+import { computed, useTemplateRef } from "vue"
 import { ChevronRightIcon, DatabaseIcon, EllipsisIcon, FileCodeIcon, FilePlusIcon, FileTextIcon, FileUpIcon, FolderIcon, FolderPlusIcon, PlusIcon } from "@lucide/vue"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { useToast } from "@/composables/useToast"
@@ -48,8 +48,13 @@ const { target: menuTarget, open: openMenu } = useFileMenu()
  * 长按的计时与随后的 click 拦截都在这里（见 `usePressHold`）。
  */
 const { pressed, longPressed, down: pressDown, move: pressMove, release: pressRelease } = usePressHold({
-  onLongPress: (x, y) => openRowMenuAt(x, y),
+  onLongPress: () => openRowMenu(),
 })
+
+/**
+ * 这一行的行元素。文件夹行与文件行互斥渲染，共用一个模板 ref —— 菜单的落点要读它的矩形。
+ */
+const rowEl = useTemplateRef<HTMLElement>("rowEl")
 
 // 节点的 id 就是完整工作区路径（见 `lib/fs/policy` 的 `folderNode` / `fileNode`）。
 // 整合视图把数据表挂到笔记名下，这时「父目录 + 名字」拼不出表的真实路径，只能读 id。
@@ -159,23 +164,23 @@ function menuTargetOf() {
   return { path: fullPath.value, kind: props.node.kind, name: props.node.name }
 }
 
-/** 在给定位置弹出这一行的菜单（右键与长按都走这里）。 */
-function openRowMenuAt(x: number, y: number) {
-  openMenu(menuTargetOf(), { x, y })
-}
-
-/** 行尾的 `⋯`：菜单贴着按钮的右缘展开。 */
-function openRowMenu(event: MouseEvent) {
-  const button = event.currentTarget
-  if (!(button instanceof HTMLElement)) return
-  const rect = button.getBoundingClientRect()
+/**
+ * 弹出这一行的菜单 —— 行尾的 `⋯`、右键、长按三个入口都走这里，落点**只有一个**：
+ * 贴着这一行的右缘往下展开（与行尾那颗 `⋯` 同一处）。
+ *
+ * 菜单不跟光标走：右键点在这一行的哪里，菜单都落在同一处 —— 用户不必在菜单弹出后再去
+ * 辨认「这份菜单是给谁的」，行上那层 `data-state=open` 的深底说的也是同一句话。
+ */
+function openRowMenu() {
+  const rect = rowEl.value?.getBoundingClientRect()
+  if (rect === undefined) return
   openMenu(menuTargetOf(), { x: rect.right, y: rect.bottom, placement: "bottom-end" })
 }
 
-/** 右键：菜单从光标处展开。 */
+/** 右键：菜单贴着这一行展开。 */
 function onContextMenu(event: MouseEvent) {
   event.preventDefault()
-  openRowMenuAt(event.clientX, event.clientY)
+  openRowMenu()
 }
 
 /**
@@ -212,6 +217,7 @@ function startDrag(event: DragEvent) {
       <div
         :class="cn(ROW, 'font-medium', isDropTarget && DROP_TARGET)"
         :style="rowStyle"
+        ref="rowEl"
         :data-tree-kind="'folder'"
         :data-tree-path="fullPath"
         :data-pressed="pressed ? 'true' : undefined"
@@ -257,7 +263,7 @@ function startDrag(event: DragEvent) {
           draggable="false"
           :native-focus-behavior="false"
           aria-label="更多操作"
-          @click.stop="openRowMenu"
+          @click.stop="openRowMenu()"
         >
           <template #icon><EllipsisIcon class="size-3.5" /></template>
         </n-button>
@@ -288,6 +294,7 @@ function startDrag(event: DragEvent) {
         'data-[state=open]:bg-muted-strong',
       )"
       :style="rowStyle"
+      ref="rowEl"
       :data-tree-kind="node.kind"
       :data-tree-path="fullPath"
       :data-pressed="pressed ? 'true' : undefined"
@@ -330,7 +337,7 @@ function startDrag(event: DragEvent) {
         draggable="false"
         :native-focus-behavior="false"
         aria-label="更多操作"
-        @click.stop="openRowMenu"
+        @click.stop="openRowMenu()"
       >
         <template #icon><EllipsisIcon class="size-3.5" /></template>
       </n-button>
