@@ -3,7 +3,7 @@ import type { CreateTarget, FileNode, TreeTarget } from "@/types/workspace"
 import { computed } from "vue"
 import { ChevronRightIcon, DatabaseIcon, EllipsisIcon, FileCodeIcon, FilePlusIcon, FileTextIcon, FileUpIcon, FolderIcon, FolderPlusIcon, PlusIcon } from "@lucide/vue"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
+import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useToast } from "@/composables/useToast"
 import { usePressHold } from "@/composables/usePressHold"
@@ -12,6 +12,7 @@ import { fileStem } from "@/lib/fs/policy"
 import { importSummaryText } from "@/lib/markdown"
 import { LONG_PRESS_MS } from "@/lib/touch"
 import { cn } from "@/lib/utils"
+import FileMenuContent from "./FileMenuContent.vue"
 import FileMenuItems from "./FileMenuItems.vue"
 
 const props = defineProps<{
@@ -163,7 +164,9 @@ function startDrag(event: DragEvent) {
               :class="cn('size-3 shrink-0 text-muted-foreground transition-transform', isOpen && 'rotate-90')"
             />
             <FolderIcon class="size-3.5 shrink-0 text-muted-foreground" />
-            <span class="min-w-0 flex-1 truncate text-left">{{ node.name }}</span>
+            <!-- `data-menu-anchor`：菜单的锚点 —— 横向对准这个名字，纵向落在整行之下
+                 （见 FileMenuContent 与 ADR-0061）。 -->
+            <span class="min-w-0 flex-1 truncate text-left" data-menu-anchor>{{ node.name }}</span>
             <DropdownMenu>
               <DropdownMenuTrigger as-child>
                 <!-- `draggable=false`：HTML5 的 draggable 会继承，行上开了可拖之后
@@ -218,9 +221,9 @@ function startDrag(event: DragEvent) {
           </div>
         </ContextMenuTrigger>
       </CollapsibleTrigger>
-      <ContextMenuContent>
+      <FileMenuContent>
         <FileMenuItems :path="fullPath" kind="folder" :name="node.name" surface="context" />
-      </ContextMenuContent>
+      </FileMenuContent>
       <CollapsibleContent class="tree-children">
         <FileTreeNode
           v-for="child in node.children"
@@ -280,7 +283,9 @@ function startDrag(event: DragEvent) {
             v-else
             :class="cn('size-3.5 shrink-0', isActive ? 'text-selection-foreground' : 'text-muted-foreground')"
           />
-          <span class="min-w-0 flex-1 truncate">{{ label }}</span>
+          <!-- `data-menu-anchor`：菜单的锚点 —— 横向对准这个名字，纵向落在整行之下
+               （见 FileMenuContent 与 ADR-0061）。 -->
+          <span class="min-w-0 flex-1 truncate" data-menu-anchor>{{ label }}</span>
           <DropdownMenu>
             <DropdownMenuTrigger as-child>
               <!-- `draggable=false` 与文件夹行的 `+` 同一个坑：不关掉拖拽继承，按住按钮
@@ -316,9 +321,9 @@ function startDrag(event: DragEvent) {
           </button>
         </div>
       </ContextMenuTrigger>
-      <ContextMenuContent>
+      <FileMenuContent>
         <FileMenuItems :path="fullPath" :kind="node.kind" :name="node.name" surface="context" />
-      </ContextMenuContent>
+      </FileMenuContent>
       <CollapsibleContent v-if="hasRefs">
         <FileTreeNode
           v-for="child in refs"

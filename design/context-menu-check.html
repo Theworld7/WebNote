@@ -120,16 +120,33 @@ function treeRow(name) {
 /** 派一次真实右键。reka 的 trigger 只认 DOM 事件，构造函数的合成事件同样是 DOM 事件。 */
 function rightClick(element) {
   const rect = element.getBoundingClientRect()
+  return rightClickAt(element, rect.left + 12, rect.top + 8)
+}
+
+/** 右键落在指定的一点上 —— 用来证明菜单的位置与鼠标无关。 */
+function rightClickAt(element, clientX, clientY) {
   return element.dispatchEvent(
     new MouseEvent("contextmenu", {
       bubbles: true,
       cancelable: true,
       button: 2,
       buttons: 2,
-      clientX: Math.round(rect.left + 12),
-      clientY: Math.round(rect.top + 8),
+      clientX: Math.round(clientX),
+      clientY: Math.round(clientY),
     }),
   )
+}
+
+/** 菜单浮层自己的位置。 */
+function menuRect() {
+  const menu = document.querySelector('[data-slot="context-menu-content"]')
+  return menu === null ? null : menu.getBoundingClientRect()
+}
+
+/** 菜单锚点：触发元素里标了 `data-menu-anchor` 的那一处（文件名）。 */
+function anchorRect(trigger) {
+  const anchor = trigger.querySelector("[data-menu-anchor]")
+  return anchor === null ? null : anchor.getBoundingClientRect()
 }
 
 function menuItems() {
@@ -148,6 +165,32 @@ check("菜单里是文件那一套动作（重命名 / 删除）",
   fileItems.includes("重命名") && fileItems.includes("删除"), JSON.stringify(fileItems))
 check("桌面端才有的动作也在（复制路径 / 在文件管理器里定位）",
   fileItems.includes("复制路径") && fileItems.includes("打开所在位置"), JSON.stringify(fileItems))
+
+// ---- 二点五、菜单的位置钉在文件上，不跟着鼠标走（ADR-0061） ----
+
+/**
+ * 菜单落在**文件行**的下面，而不是鼠标落点上；左缘与文件名对齐。
+ * 三个量各读各的：菜单浮层、锚点（文件名）、整行。
+ */
+const openMenuRect = menuRect()
+const openAnchorRect = anchorRect(fileRow)
+const openRowRect = fileRow.getBoundingClientRect()
+check("菜单落在文件行下方", openMenuRect !== null && openMenuRect.top >= openRowRect.bottom - 1,
+  `menu.top=${openMenuRect?.top} row.bottom=${openRowRect.bottom}`)
+check("菜单左缘与文件名对齐", openMenuRect !== null && openAnchorRect !== null
+  && Math.abs(openMenuRect.left - openAnchorRect.left) <= 2,
+  `menu.left=${openMenuRect?.left} anchor.left=${openAnchorRect?.left}`)
+
+// 换一个地方右键（行尾，离锚点远得很）：菜单还得在原处。
+const rowRect = fileRow.getBoundingClientRect()
+rightClickAt(fileRow, rowRect.right - 6, rowRect.bottom - 4)
+await settle()
+const movedMenuRect = menuRect()
+check("右键落在行尾，菜单仍在同一处",
+  movedMenuRect !== null && openMenuRect !== null
+  && Math.abs(movedMenuRect.left - openMenuRect.left) <= 2
+  && Math.abs(movedMenuRect.top - openMenuRect.top) <= 2,
+  `${movedMenuRect?.left},${movedMenuRect?.top} vs ${openMenuRect?.left},${openMenuRect?.top}`)
 
 // 点菜单项走的是真对话框：重命名那一路在 AppSidebar 里，两处入口共用 `useTreeDialogs`。
 // 菜单项的选择走 reka 的 `click`（MenuItemImpl 的 onClick = handleSelect），不是 pointer 序列。
@@ -216,6 +259,15 @@ if (tab !== undefined) {
   check("标签菜单 = 三条关闭动作 + 树上那一套",
     JSON.stringify(tabItems) === JSON.stringify([...TAB_ONLY, ...fileItems]),
     `${JSON.stringify(tabItems)} vs ${JSON.stringify([...TAB_ONLY, ...fileItems])}`)
+  // 标签也是「文件」：菜单落在标签下方，左缘与标签名对齐（ADR-0061）。
+  const tabMenuRect = menuRect()
+  const tabAnchorRect = anchorRect(tab)
+  const tabRect = tab.getBoundingClientRect()
+  check("标签菜单落在标签下方", tabMenuRect !== null && tabMenuRect.top >= tabRect.bottom - 1,
+    `menu.top=${tabMenuRect?.top} tab.bottom=${tabRect.bottom}`)
+  check("标签菜单左缘与标签名对齐", tabMenuRect !== null && tabAnchorRect !== null
+    && Math.abs(tabMenuRect.left - tabAnchorRect.left) <= 2,
+    `menu.left=${tabMenuRect?.left} anchor.left=${tabAnchorRect?.left}`)
 }
 
 // 把这一节的菜单关掉：reka 的菜单内容挂在 portal 上，留着的话下一节读到的还是它 ——

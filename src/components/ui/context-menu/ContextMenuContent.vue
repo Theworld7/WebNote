@@ -13,7 +13,21 @@ defineOptions({
   inheritAttrs: false,
 })
 
-const props = defineProps<ContextMenuContentProps & { class?: HTMLAttributes['class'] }>()
+const props = withDefaults(
+  defineProps<
+    ContextMenuContentProps & {
+      class?: HTMLAttributes['class']
+      /**
+       * 弹出方向。
+       *
+       * reka 的右键菜单默认 `side="right"`（贴着鼠标落点向右长），而它的类型里把这个
+       * 属性抹掉了 —— 想改方向只能在这儿补一个。菜单钉在文件上时向下展开，见 ADR-0061。
+       */
+      side?: 'top' | 'right' | 'bottom' | 'left'
+    }
+  >(),
+  { side: 'bottom' },
+)
 const emits = defineEmits<ContextMenuContentEmits>()
 
 const delegatedProps = reactiveOmit(props, 'class')

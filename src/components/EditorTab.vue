@@ -2,12 +2,13 @@
 import type { OpenTab } from "@/types/workspace"
 import { computed } from "vue"
 import { LoaderCircleIcon, SaveIcon, XIcon } from "@lucide/vue"
-import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu"
+import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu"
 import { isMarkdownFile, isTableFile } from "@/lib/fs/policy"
 import { usePressHold } from "@/composables/usePressHold"
 import { fileName } from "@/lib/paths"
 import { LONG_PRESS_MS } from "@/lib/touch"
 import { cn } from "@/lib/utils"
+import FileMenuContent from "./FileMenuContent.vue"
 import FileMenuItems from "./FileMenuItems.vue"
 
 const props = defineProps<{
@@ -69,7 +70,9 @@ const kind = computed(() => {
         @pointerup="pressRelease"
         @pointercancel="pressRelease"
       >
-        <span class="min-w-0 truncate">{{ label }}</span>
+        <!-- `data-menu-anchor`：菜单的锚点 —— 横向对准这个名字，纵向落在标签之下
+             （见 FileMenuContent 与 ADR-0061）。 -->
+        <span class="min-w-0 truncate" data-menu-anchor>{{ label }}</span>
 
         <!-- 未保存态分两种：激活的用保存图标按钮（本身就是「点这里存」的入口），非激活的用小圆点。
              写盘在途时同一颗位置换成转圈，位置不动 —— 否则图标会跳一下。 -->
@@ -96,10 +99,10 @@ const kind = computed(() => {
         </span>
       </button>
     </ContextMenuTrigger>
-    <ContextMenuContent>
+    <FileMenuContent>
       <!-- `from-tab`：同一条文件菜单，另外多出「关闭其他 / 左侧 / 右侧」三条 —— 左右邻居
            只有标签条知道，树上那一行没有。 -->
       <FileMenuItems :path="tab.path" :kind="kind" :name="label" surface="context" from-tab />
-    </ContextMenuContent>
+    </FileMenuContent>
   </ContextMenu>
 </template>

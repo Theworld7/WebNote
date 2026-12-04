@@ -50,6 +50,23 @@ export function watchScrollHosts(anchor: HTMLElement, onScroll: () => void): () 
 }
 
 /**
+ * 菜单锚点：横向取触发元素里 `data-menu-anchor` 标出的那一处（文件名），纵向取触发元素
+ * 的底边 —— 菜单从整行下方长出来，而不是压在行里。
+ *
+ * 返回的是**虚拟元素**：rect 每次现算，所以树滚动、层级变化，菜单都跟着走。
+ */
+export function menuAnchor(trigger: HTMLElement): { getBoundingClientRect: () => DOMRect } {
+  const marked = trigger.querySelector<HTMLElement>("[data-menu-anchor]")
+  return {
+    getBoundingClientRect: () => {
+      const row = trigger.getBoundingClientRect()
+      const left = marked === null ? row.left : marked.getBoundingClientRect().left
+      return new DOMRect(left, row.bottom, 0, 0)
+    },
+  }
+}
+
+/**
  * 把浮层钉在锚点下方：左右夹回视口，下方放不下就翻到上方。
  *
  * `height` 由调用方估（选项数 × 单项高度 / 月历的固定高），`width` 是希望的最小宽度，
