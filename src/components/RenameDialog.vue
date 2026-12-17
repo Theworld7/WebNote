@@ -1,13 +1,9 @@
 <script setup lang="ts">
 import type { TreeTarget } from "@/types/workspace"
 import { computed, nextTick, ref, watch } from "vue"
-import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { useWorkspace } from "@/composables/useWorkspace"
 import { fileStem } from "@/lib/fs/policy"
 import { fileName } from "@/lib/paths"
-import { BTN_TEXT } from "@/components/ui/button/recipes"
 
 /**
  * 重命名对话框。
@@ -28,7 +24,6 @@ const emit = defineEmits<{ close: [] }>()
 const { renameFile } = useWorkspace()
 
 const name = ref("")
-const input = ref<InstanceType<typeof Input> | null>(null)
 
 const placeholder = computed(() => {
   const kind = props.target?.kind
@@ -45,7 +40,6 @@ watch(
     // 文件夹名原样预填；文件取主干 —— 与新建的补后缀规则互为逆操作。
     name.value = target.kind === "folder" ? fileName(target.path) : fileStem(fileName(target.path))
     await nextTick()
-    input.value?.$el?.focus()
   },
 )
 
@@ -59,29 +53,30 @@ async function confirm() {
 </script>
 
 <template>
-  <AlertDialog :open="target !== null" @update:open="emit('close')">
-    <AlertDialogContent class="max-w-sm" @open-auto-focus.prevent>
-      <AlertDialogHeader>
-        <AlertDialogTitle class="text-14">重命名</AlertDialogTitle>
-        <AlertDialogDescription class="text-12">
-          {{ target === null ? "" : `原名：${fileName(target.path)}` }}
-        </AlertDialogDescription>
-      </AlertDialogHeader>
-
-      <Input
-        ref="input"
-        v-model="name"
-        :placeholder="placeholder"
-        class="h-8 text-13"
-        @keydown.enter.prevent="confirm"
-      />
-
-      <AlertDialogFooter>
-        <AlertDialogCancel as-child>
-          <Button variant="ghost" size="sm" :class="BTN_TEXT">取消</Button>
-        </AlertDialogCancel>
-        <Button size="sm" :class="BTN_TEXT" @click="confirm">重命名</Button>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>
+  <n-modal
+    preset="dialog"
+    :show="target !== null"
+    title="重命名"
+    :closable="false"
+    :mask-closable="false"
+    :close-on-esc="false"
+    style="max-width: 24rem"
+    @update:show="(value: boolean) => { if (!value) emit('close') }"
+  >
+    <p class="mb-3 text-12 text-muted-foreground">
+      {{ target === null ? "" : `原名：${fileName(target.path)}` }}
+    </p>
+    <n-input
+      v-model:value="name"
+      :placeholder="placeholder"
+      :style="'--n-height: 2rem'"
+      @keydown.enter.prevent="confirm"
+    />
+    <template #action>
+      <div class="flex justify-end gap-2">
+        <n-button quaternary @click="emit('close')">取消</n-button>
+        <n-button type="primary" @click="confirm">重命名</n-button>
+      </div>
+    </template>
+  </n-modal>
 </template>

@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue"
 import { GlobeIcon, ImagePlusIcon, KeyRoundIcon } from "@lucide/vue"
-import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
+import BlockDialog from "@/components/BlockDialog.vue"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { isImageFile, readImageFile } from "@/lib/image"
-import { BTN_TEXT } from "@/components/ui/button/recipes"
 
 /**
  * 密码本条目的图标配置弹窗。
@@ -95,15 +94,13 @@ function clear(): void {
 </script>
 
 <template>
-  <AlertDialog :open="open" @update:open="emit('close')">
-    <AlertDialogContent class="max-w-sm" @open-auto-focus.prevent>
-      <AlertDialogHeader>
-        <AlertDialogTitle class="text-14">配置图标</AlertDialogTitle>
-        <AlertDialogDescription class="text-12">
-          选一张本地图片，或填一个在线图片地址 —— 下面会即时预览。
-        </AlertDialogDescription>
-      </AlertDialogHeader>
-
+  <BlockDialog
+    :open="props.open"
+    title="配置图标"
+    description="选一张本地图片，或填一个在线图片地址 —— 下面会即时预览。"
+    :width="24"
+    @update:open="(value: boolean) => { if (!value) emit('close') }"
+  >
       <!-- 预览：所见即所存。地址加载不出来时如实说，不留空白。 -->
       <div class="flex items-center gap-3 rounded-md border border-line bg-muted/30 px-3 py-3" data-vault-icon-preview>
         <div class="grid size-16 shrink-0 place-items-center overflow-hidden rounded-md bg-card ring-1 ring-line/70">
@@ -172,22 +169,19 @@ function clear(): void {
         @keydown.enter.prevent="submit"
       />
 
-      <AlertDialogFooter>
-        <AlertDialogCancel as-child>
-          <Button variant="ghost" size="sm" :class="BTN_TEXT">取消</Button>
-        </AlertDialogCancel>
-        <Button
-          v-if="props.value !== ''"
-          variant="ghost"
-          size="sm"
-          class="text-13 text-destructive hover:text-destructive"
-          data-vault-icon-clear
-          @click="clear"
-        >
-          清除图标
-        </Button>
-        <Button size="sm" :class="BTN_TEXT" data-vault-icon-save @click="submit">保存</Button>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>
+    <template #action>
+      <n-button size="small" quaternary @click="emit('close')">取消</n-button>
+      <n-button
+        v-if="props.value !== ''"
+        size="small"
+        quaternary
+        class="text-destructive"
+        data-vault-icon-clear
+        @click="clear"
+      >
+        清除图标
+      </n-button>
+      <n-button size="small" type="primary" data-vault-icon-save @click="submit">保存</n-button>
+    </template>
+  </BlockDialog>
 </template>

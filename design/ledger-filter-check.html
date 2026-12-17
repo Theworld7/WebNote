@@ -186,8 +186,10 @@ function menuRoot() {
 /**
  * 筛选那一段里的下拉（一对：列 + 值）。
  *
- * 不能拿菜单里 select 的下标 —— 收入列 / 支出列 / 分组 / 排序也在同一个菜单里。
+ * 不能拿菜单里下拉的下标 —— 收入列 / 支出列 / 分组 / 排序也在同一个菜单里。
  * 从「筛选 · …」这行分组标题往后走，收集到第一对就停。
+ *
+ * 菜单里的下拉是 naive-ui 的 `n-select`（ADR-0064），触发器是 `.n-base-selection`。
  */
 function filterSelects() {
   const root = menuRoot()
@@ -197,7 +199,7 @@ function filterSelects() {
   const selects = []
   let node = title.nextElementSibling
   while (node !== null && selects.length < 2) {
-    selects.push(...node.querySelectorAll("select"))
+    selects.push(...node.querySelectorAll(".n-base-selection"))
     node = node.nextElementSibling
   }
   return selects
@@ -233,9 +235,34 @@ async function openSettings() {
   }
   return false
 }
-function pick(select, value) {
-  select.value = value
-  select.dispatchEvent(new Event("change", { bubbles: true }))
+/**
+ * 当前看得见的那个下拉面板里的选项。
+ *
+ * 面板关掉后 naive 只是把它藏起来（节点还在 DOM 里），所以只认**画着**的那一个 ——
+ * 否则上一个下拉的选项会混进来。
+ */
+function visibleSelectOptions() {
+  const menus = [...document.querySelectorAll(".n-base-select-menu")].filter(
+    (el) => el.getClientRects().length > 0,
+  )
+  const menu = menus[menus.length - 1]
+  if (menu === undefined) return []
+  return [...menu.querySelectorAll(".n-base-select-option")].map((option) => option.textContent.trim())
+}
+
+/**
+ * 选一个值：`n-select` 的值不在 DOM 上，只能点面板里的那一项（按显示文字找）。
+ * 面板挂在 body 上（teleport），所以查全局。
+ */
+async function pick(selection, label) {
+  selection?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }))
+  selection?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))
+  await settle()
+  const option = [...document.querySelectorAll(".n-base-select-option")].find(
+    (el) => (el.textContent ?? "").trim() === label,
+  )
+  option?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))
+  await settle()
 }
 /**
  * 关掉设置菜单，**等 reka 把焦点还给触发器**。
@@ -276,16 +303,20 @@ await settle()
 check("新建后页签条出现两支:全部 + 新页签", tabButtons().length === 2, JSON.stringify(tabLabels()))
 check("新页签自动选中,名字按条件现算(值留空时叫「空」)", selectedTab().startsWith("空"), selectedTab())
 check("新页签的第一条条件落在第一个可筛列(日期)",
-  filterSelects()[0]?.value === "c1", filterSelects()[0]?.value ?? "没有下拉")
+  (filterSelects()[0]?.textContent ?? "").includes("日期"), filterSelects()[0]?.textContent ?? "没有下拉")
 
-pick(filterSelects()[0], "c2")
+await pick(filterSelects()[0], "类别")
 await settle()
-const valueOptions = [...(filterSelects()[1]?.options ?? [])].map((option) => option.textContent.trim())
+// 打开值下拉再读它的选项（面板里现生成的那几个值）
+filterSelects()[1]?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }))
+filterSelects()[1]?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))
+await settle()
+const valueOptions = visibleSelectOptions()
 check("值下拉级联成「类别」写过的那几个值(空 / 餐费 / 打车)",
   valueOptions.join("/") === "（空）/餐费/打车", valueOptions.join("/"))
 
 step("选值")
-pick(filterSelects()[1], "餐费")
+await pick(filterSelects()[1], "餐费")
 await settle()
 check("页签上的字跟着条件走,且只有值没有「列 = 」", tabLabels()[1] === "餐费 2", tabLabels().join(" | "))
 await closeMenu()
@@ -377,9 +408,9 @@ check("设置菜单打得开", await openSettings())
 menuButton("新建页签")?.click()
 await settle()
 check("第三支页签出现并选中", tabButtons().length === 3 && selectedTab().startsWith("空"), selectedTab())
-pick(filterSelects()[0], "c2")
+await pick(filterSelects()[0], "类别")
 await settle()
-pick(filterSelects()[1], "打车")
+await pick(filterSelects()[1], "打车")
 await settle()
 await closeMenu()
 check("三支页签各算各的(全部 5 / 吃饭 2 / 打车 2)",

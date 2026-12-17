@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { ref } from "vue"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useWorkspace } from "@/composables/useWorkspace"
 import HtmlSourceDrawer from "./HtmlSourceDrawer.vue"
 
@@ -27,23 +26,20 @@ function commit(css: string) {
 
 <template>
   <!-- 小圆点表示这篇笔记已经有页面样式：入口本身常驻（不然写过的样式没有回头路）。 -->
-  <Tooltip>
-    <TooltipTrigger as-child>
-      <button
-        type="button"
-        class="flex h-6 flex-none items-center gap-1.5 rounded-[4px] px-1.5 text-11 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-        @mousedown.prevent
-        @click="open = true"
-      >
-        <span
-          class="size-1.5 flex-none rounded-full"
-          :class="activeStyle.trim() === '' ? 'bg-muted-foreground/25' : 'bg-foreground/55'"
-        />
+  <n-tooltip :delay="0" placement="bottom">
+    <template #trigger>
+      <n-button quaternary size="tiny" :native-focus-behavior="false" @click="open = true">
+        <template #icon>
+          <span
+            class="size-1.5 flex-none rounded-full"
+            :class="activeStyle.trim() === '' ? 'bg-muted-foreground/25' : 'bg-foreground/55'"
+          />
+        </template>
         页面样式
-      </button>
-    </TooltipTrigger>
-    <TooltipContent>页面级样式：写进这篇笔记 HTML 的头部（编辑时格式化，保存压成单行）</TooltipContent>
-  </Tooltip>
+      </n-button>
+    </template>
+    页面级样式：写进这篇笔记 HTML 的头部（编辑时格式化，保存压成单行）
+  </n-tooltip>
 
   <HtmlSourceDrawer
     :open="open"

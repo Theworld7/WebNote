@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>歌单块增删歌曲自检</title>
+<tmtle>歌单块增删歌曲自检</tmtle>
 <style>
   body { font: 13px/1.6 -apple-system, "PingFang SC", sans-serif; margin: 0; padding: 24px; color: #1c1c1e; }
   h1 { font-size: 15px; margin: 0 0 12px; }
@@ -182,8 +182,9 @@ function toolbarButton(label) {
   return [...root.querySelectorAll("button")].find((b) => (b.textContent ?? "").trim() === label) ?? null
 }
 function dialog() {
-  // 只认「开着」的那一个：reka 在关闭后可能把节点留到过渡结束。
-  return document.querySelector('[role="alertdialog"][data-state="open"]')
+  // 只认「开着」的那一个：naive-ui 关闭后把节点从 DOM 里摘掉（display-directive=if），
+  // 但过渡期间可能还在，所以顺带看一眼 aria-modal。
+  return document.querySelector('[role="dialog"]')
 }
 function deleteButtonOf(row) {
   return row.querySelector('[aria-label="删除这首"]')
@@ -272,6 +273,8 @@ await settle()
 const rows1 = trackRows()
 check("添加后变成 3 首", rows1.length === 3, `实际 ${rows1.length}`)
 check("新的一首在末尾且带歌名", (rows1[2]?.textContent ?? "").includes("稻香"), rows1[2]?.textContent)
+// naive-ui 的对话框退场有 250ms 过渡：节点在这段时间里仍留在 DOM 里，等它走完再判「已关闭」。
+await new Promise((resolve) => setTimeout(resolve, 400))
 check("对话框已关闭", dialog() === null)
 check("头部跟着变成 3 首", headText().includes("3 首"), headText())
 

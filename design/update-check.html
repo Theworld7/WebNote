@@ -19,7 +19,10 @@
 import { createApp, defineComponent, h, nextTick } from "vue"
 import "../src/style.css"
 import { TooltipProvider } from "../src/components/ui/tooltip/index.ts"
+import NaiveProvider from "../src/components/NaiveProvider.vue"
 import NewVersionButton from "../src/components/NewVersionButton.vue"
+import { provideSettings } from "../src/composables/useSettings.ts"
+import { provideTheme } from "../src/composables/useTheme.ts"
 import { useUpdateCheck } from "../src/composables/useUpdateCheck.ts"
 import { isNewer, parseLatestRelease, parseManifestVersion, parseVersion } from "../src/lib/update.ts"
 // 版本号直接读 package.json，而不是在这里抄一份：发版要改的四处里已经有它，
@@ -86,7 +89,16 @@ check("不是对象就当没有", parseManifestVersion("0.9.0") === null && pars
 // ---------- 四、按钮与三种结论 ----------
 
 createApp(
-  defineComponent({ render: () => h(TooltipProvider, null, { default: () => h(NewVersionButton) }) }),
+  defineComponent({
+    setup() {
+      // 主题上下文是 NaiveProvider 的输入（它的基底主题跟着应用外观走）。
+      provideTheme(provideSettings())
+      return () =>
+        h(NaiveProvider, null, {
+          default: () => h(TooltipProvider, null, { default: () => h(NewVersionButton) }),
+        })
+    },
+  }),
 ).mount("#host")
 await nextTick()
 

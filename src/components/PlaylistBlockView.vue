@@ -4,14 +4,7 @@ import type { PlaylistBlock, PlaylistSource } from "@/types/workspace"
 import type { PlaylistRole } from "@/lib/playlist"
 import { computed, nextTick, ref, watch } from "vue"
 import { CheckIcon, CopyIcon, DatabaseIcon, MusicIcon, PlusIcon, SearchIcon, Settings2Icon, XIcon } from "@lucide/vue"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import BlockDialog from "@/components/BlockDialog.vue"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -47,14 +40,13 @@ import {
 import {
   BlockMenu,
   MenuSection,
+  MenuSelect,
   MenuSeparator,
-  MENU_CONTROL,
   MENU_FIELD,
   MENU_HINT,
   MENU_ITEM,
   TOOL_PILL,
 } from "@/components/settings-menu"
-import { BTN_TEXT } from "@/components/ui/button/recipes"
 import { NOTICE_EMPTY, NOTICE_EMPTY_TIGHT } from "@/components/ui/notice/recipes"
 
 /**
@@ -321,17 +313,17 @@ function withRole(source: PlaylistSource, role: PlaylistRole, columnId: string):
   return next
 }
 
-function setRole(role: PlaylistRole, event: Event): void {
-  const target = event.target
-  if (!(target instanceof HTMLSelectElement)) return
+function setRole(role: PlaylistRole, value: string): void {
   const current = active.value
   if (current === null) return
-  const value = target.value
   const next = props.block.sources.map((source) =>
     source === current ? withRole(source, role, value) : source,
   )
   setPlaylistSources(props.block.id, next, activePath.value)
 }
+
+/** 下拉的选项：当前这张表的每一列。 */
+const columnOptions = computed(() => columns.value.map((column) => ({ value: column.id, label: column.name })))
 
 function openTable() {
   if (activePath.value === "") return
@@ -377,10 +369,12 @@ const SEARCH =
           </MenuSection>
           <div v-for="item in ROLE_ITEMS" :key="item.role" :class="MENU_FIELD">
             <div class="mb-0.5 text-11 text-muted-foreground">{{ item.label }}</div>
-            <select :class="MENU_CONTROL" :value="roleValue(item.role)" @change="setRole(item.role, $event)">
-              <option value="">自动识别</option>
-              <option v-for="column in columns" :key="column.id" :value="column.id">{{ column.name }}</option>
-            </select>
+            <MenuSelect
+              :model-value="roleValue(item.role)"
+              empty-label="自动识别"
+              :options="columnOptions"
+              @update:model-value="(value: string) => setRole(item.role, value)"
+            />
           </div>
           <MenuSeparator />
           <div :class="MENU_HINT">
@@ -598,28 +592,26 @@ const SEARCH =
     @close="adding = false"
   />
 
-  <AlertDialog :open="creating" @update:open="creating = false">
-    <AlertDialogContent class="max-w-sm">
-      <AlertDialogHeader>
-        <AlertDialogTitle class="text-14">新建歌单表</AlertDialogTitle>
-      </AlertDialogHeader>
-      <div>
-        <Input
-          v-model="newName"
-          class="h-8 text-13"
-          placeholder="歌单名"
-          @keydown.enter.prevent="confirmCreate"
-        />
-        <p class="mt-1.5 text-11 leading-relaxed text-muted-foreground">
-          表建在这篇笔记旁边，带上「歌名 / 歌手 / 专辑 / 时长 / 封面」五列；同名表已存在时直接用它。
-        </p>
-      </div>
-      <AlertDialogFooter>
-        <AlertDialogCancel as-child>
-          <Button variant="ghost" size="sm" :class="BTN_TEXT">取消</Button>
-        </AlertDialogCancel>
-        <Button size="sm" :class="BTN_TEXT" :disabled="newName.trim() === ''" @click="confirmCreate">新建</Button>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>
+  <BlockDialog
+    :open="creating"
+    title="新建歌单表"
+    :width="24"
+    @update:open="(value: boolean) => { if (!value) creating = false }"
+  >
+    <div>
+      <Input
+        v-model="newName"
+        class="h-8 text-13"
+        placeholder="歌单名"
+        @keydown.enter.prevent="confirmCreate"
+      />
+      <p class="mt-1.5 text-11 leading-relaxed text-muted-foreground">
+        表建在这篇笔记旁边，带上「歌名 / 歌手 / 专辑 / 时长 / 封面」五列；同名表已存在时直接用它。
+      </p>
+    </div>
+    <template #action>
+      <n-button size="small" quaternary @click="creating = false">取消</n-button>
+      <n-button size="small" type="primary" :disabled="newName.trim() === ''" @click="confirmCreate">新建</n-button>
+    </template>
+  </BlockDialog>
 </template>

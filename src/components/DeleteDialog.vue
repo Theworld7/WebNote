@@ -1,11 +1,8 @@
 <script setup lang="ts">
 import type { TreeTarget } from "@/types/workspace"
 import { computed } from "vue"
-import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
-import { Button } from "@/components/ui/button"
 import { useWorkspace } from "@/composables/useWorkspace"
 import { fileName, isUnder } from "@/lib/paths"
-import { BTN_TEXT } from "@/components/ui/button/recipes"
 
 /**
  * 删除确认框。
@@ -42,26 +39,26 @@ async function confirm() {
 </script>
 
 <template>
-  <AlertDialog :open="target !== null" @update:open="emit('close')">
-    <AlertDialogContent class="max-w-sm">
-      <AlertDialogHeader>
-        <AlertDialogTitle class="text-14">
-          {{ target === null ? "删除" : `删除「${fileName(target.path)}」` }}
-        </AlertDialogTitle>
-        <AlertDialogDescription class="text-12">
-          {{ isFolder ? "文件夹及其全部内容将从磁盘删除，此操作不可恢复。" : "文件将从磁盘删除，此操作不可恢复。" }}
-          <span v-if="hasDirtyTabs">其中打开的标签有未保存的修改，将一并丢弃。</span>
-        </AlertDialogDescription>
-      </AlertDialogHeader>
-
-      <AlertDialogFooter>
-        <AlertDialogCancel as-child>
-          <Button variant="ghost" size="sm" :class="BTN_TEXT">取消</Button>
-        </AlertDialogCancel>
-        <!-- 不用 `AlertDialogAction`：它点击即关闭对话框，`target` 随之清空，
-             `confirm` 再读就什么都没有了。删除失败（脏数据表被拦）时要让用户重试。 -->
-        <Button variant="destructive" size="sm" :class="BTN_TEXT" @click="confirm">删除</Button>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>
+  <n-modal
+    preset="dialog"
+    :show="target !== null"
+    :title="target === null ? '删除' : `删除「${fileName(target.path)}」`"
+    :closable="false"
+    :mask-closable="false"
+    :close-on-esc="false"
+    style="max-width: 24rem"
+    @update:show="(value: boolean) => { if (!value) emit('close') }"
+  >
+    <p class="text-12 text-muted-foreground">
+      {{ isFolder ? "文件夹及其全部内容将从磁盘删除，此操作不可恢复。" : "文件将从磁盘删除，此操作不可恢复。" }}
+      <span v-if="hasDirtyTabs">其中打开的标签有未保存的修改，将一并丢弃。</span>
+    </p>
+    <template #action>
+      <div class="flex justify-end gap-2">
+        <n-button quaternary @click="emit('close')">取消</n-button>
+        <!-- 不跟着对话框一起关：删除失败（脏数据表被拦）时要让人能重试。 -->
+        <n-button type="error" @click="confirm">删除</n-button>
+      </div>
+    </template>
+  </n-modal>
 </template>

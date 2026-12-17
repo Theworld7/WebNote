@@ -175,7 +175,9 @@ check("分组标题 < 菜单项 < text-sm", size.section < size.item && size.ite
 
 // ---- 5. 源码层：块菜单族的菜单项不许漏挂配方 ----
 // 侧栏 / 文件树 / 右键菜单是另一族，它们的 text-13 是自己的刻度，不在块菜单配方内。
-const FILE_MENU_FAMILY = new Set(["AppSidebar.vue", "FileTreeNode.vue", "FileMenuItems.vue"])
+// 文件菜单这一族（侧栏头、树行、菜单本体）已经换成 naive-ui 的下拉，
+// 不再走 shadcn 的菜单项，所以不在「块菜单项要挂 MENU_ITEM 配方」这条断言里。
+const FILE_MENU_FAMILY = new Set(["AppSidebar.vue", "FileTreeNode.vue", "FileContextMenu.vue"])
 const componentSources = import.meta.glob("../src/components/*.vue", {
   query: "?raw", eager: true, import: "default",
 })

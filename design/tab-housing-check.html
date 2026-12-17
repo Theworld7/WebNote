@@ -24,6 +24,7 @@ import "../src/style.css"
 import { createApp, defineComponent, h, nextTick } from "vue"
 import { TooltipProvider } from "../src/components/ui/tooltip/index.ts"
 import EditorSurface from "../src/components/EditorSurface.vue"
+import NaiveProvider from "../src/components/NaiveProvider.vue"
 import TitleBar from "../src/components/TitleBar.vue"
 import { provideSettings } from "../src/composables/useSettings.ts"
 import { provideTheme } from "../src/composables/useTheme.ts"
@@ -58,12 +59,15 @@ const Root = defineComponent({
     provideTheme(provideSettings())
     workspace = provideWorkspace()
     return () =>
-      h(TooltipProvider, null, {
+      h(NaiveProvider, null, {
         default: () =>
-          h("div", { class: "flex h-full flex-col overflow-hidden bg-canvas" }, [
-            h(TitleBar, { sidebarCollapsed: true }),
-            h("div", { class: "flex min-h-0 flex-1 px-2.5 pb-2.5 pt-1" }, [h(EditorSurface)]),
-          ]),
+          h(TooltipProvider, null, {
+            default: () =>
+              h("div", { class: "flex h-full flex-col overflow-hidden bg-canvas" }, [
+                h(TitleBar, { sidebarCollapsed: true }),
+                h("div", { class: "flex min-h-0 flex-1 px-2.5 pb-2.5 pt-1" }, [h(EditorSurface)]),
+              ]),
+          }),
       })
   },
 })

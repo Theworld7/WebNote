@@ -19,6 +19,8 @@ import { createApp, defineComponent, h, nextTick } from "vue"
 // 断言查的是真实渲染出来的行，必须引应用样式表，否则 Tailwind 类不存在。
 import "../src/style.css"
 import { TooltipProvider } from "../src/components/ui/tooltip/index.ts"
+import NaiveProvider from "../src/components/NaiveProvider.vue"
+import { provideTheme } from "../src/composables/useTheme.ts"
 import AppSidebar from "../src/components/AppSidebar.vue"
 import { provideSettings } from "../src/composables/useSettings.ts"
 import { provideWorkspace } from "../src/composables/useWorkspace.ts"
@@ -134,10 +136,15 @@ const Root = defineComponent({
     settings = provideSettings()
     // 工作区先创建、不认识设置模块，偏好 ref 只能在这里递进去（与 App.vue 同一条线）。
     workspace.attachIntegrateTables(settings.integrateTables)
+    // 侧栏已经是 naive-ui 的那层（按钮 / 下拉 / 输入框），所以主题壳与外观上下文都得在。
+    provideTheme(settings)
     return () =>
-      h(TooltipProvider, null, {
+      h(NaiveProvider, null, {
         default: () =>
-          h("div", { style: "display:flex;height:100%" }, [h(AppSidebar, { width: 280 })]),
+          h(TooltipProvider, null, {
+            default: () =>
+              h("div", { style: "display:flex;height:100%" }, [h(AppSidebar, { width: 280 })]),
+          }),
       })
   },
 })

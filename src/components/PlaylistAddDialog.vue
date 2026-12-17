@@ -2,21 +2,12 @@
 import type { DataCellValue, DataColumn } from "@/types/data-table"
 import { computed, ref, watch } from "vue"
 import { ImageIcon, XIcon } from "@lucide/vue"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import BlockDialog from "@/components/BlockDialog.vue"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { emptyValueOf, parseCellInput } from "@/lib/data-table"
 import { markImageBroken, usableImage } from "@/lib/broken-images"
 import { isImageFile, readImageFile } from "@/lib/image"
-import { BTN_TEXT } from "@/components/ui/button/recipes"
 
 /**
  * 往歌单的表里加一首歌。
@@ -140,16 +131,14 @@ function submit(): void {
 </script>
 
 <template>
-  <AlertDialog :open="props.open" @update:open="emit('close')">
-    <AlertDialogContent class="max-w-md">
-      <AlertDialogHeader>
-        <AlertDialogTitle class="text-14">添加歌曲</AlertDialogTitle>
-        <AlertDialogDescription class="text-12">
-          字段跟这张表的列走 —— 只填想填的，其余留空。
-        </AlertDialogDescription>
-      </AlertDialogHeader>
-
-      <div class="max-h-[52vh] space-y-2.5 overflow-y-auto pr-1">
+  <BlockDialog
+    :open="props.open"
+    title="添加歌曲"
+    description="字段跟这张表的列走 —— 只填想填的，其余留空。"
+    :width="28"
+    @update:open="(value: boolean) => { if (!value) emit('close') }"
+  >
+    <div class="max-h-[52vh] space-y-2.5 overflow-y-auto pr-1">
         <div v-for="column in props.columns" :key="column.id">
           <label class="mb-1 block text-11 text-muted-foreground">{{ column.name }}</label>
 
@@ -217,12 +206,9 @@ function submit(): void {
         </div>
       </div>
 
-      <AlertDialogFooter>
-        <AlertDialogCancel as-child>
-          <Button variant="ghost" size="sm" :class="BTN_TEXT">取消</Button>
-        </AlertDialogCancel>
-        <Button size="sm" :class="BTN_TEXT" :disabled="!hasInput" @click="submit">添加</Button>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>
+    <template #action>
+      <n-button size="small" quaternary @click="emit('close')">取消</n-button>
+      <n-button size="small" type="primary" :disabled="!hasInput" @click="submit">添加</n-button>
+    </template>
+  </BlockDialog>
 </template>

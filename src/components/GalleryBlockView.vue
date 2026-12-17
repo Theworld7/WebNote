@@ -30,9 +30,9 @@ import {
   BlockMenu,
   MenuSection,
   MenuField,
+  MenuSelect,
   MenuSeparator,
   MENU_ITEM,
-  MENU_CONTROL,
   TOOL_PILL,
 } from "@/components/settings-menu"
 
@@ -110,6 +110,16 @@ const groupColumn = computed<DataColumn | null>(() =>
 /** 分组展示的参考列。可与聚合叠加(不同字段);同字段时设置层保证只剩其一,渲染层再兜底退化为平铺。 */
 const groupByColumn = computed<DataColumn | null>(() =>
   columns.value.find((column) => column.id === props.block.groupBy) ?? null,
+)
+
+/**
+ * 聚合与分组两个下拉共用一份选项：除图片列外的列（图片列当不了分组依据）。
+ * 菜单里的下拉是 `MenuSelect`，选项得是 `{ value, label }` —— 这里把列映成那份形状。
+ */
+const groupColumnOptions = computed(() =>
+  columns.value
+    .filter((column) => column.type !== "image")
+    .map((column) => ({ value: column.id, label: column.name })),
 )
 
 /** 已展开的聚合组,键为参考列的原始值。运行时状态,不持久化 —— 重开回到默认聚合。 */
@@ -380,27 +390,13 @@ const WIDTH_ITEMS = [
             图片比例
           </MenuSection>
           <MenuField>
-            <select
-              v-model="ratioSelection"
-              :class="MENU_CONTROL"
-            >
-              <option v-for="item in RATIO_ITEMS" :key="item.value" :value="item.value">
-                {{ item.label }}
-              </option>
-            </select>
+            <MenuSelect v-model="ratioSelection" :options="RATIO_ITEMS" />
           </MenuField>
           <MenuSection>
             图片宽度
           </MenuSection>
           <MenuField>
-            <select
-              v-model="widthSelection"
-              :class="MENU_CONTROL"
-            >
-              <option v-for="item in WIDTH_ITEMS" :key="item.value" :value="item.value">
-                {{ item.label }}
-              </option>
-            </select>
+            <MenuSelect v-model="widthSelection" :options="WIDTH_ITEMS" />
           </MenuField>
           <template v-if="columns.some((column) => column.type !== 'image')">
             <MenuSeparator />
@@ -408,15 +404,11 @@ const WIDTH_ITEMS = [
               聚合展示
             </MenuSection>
             <MenuField>
-              <select
+              <MenuSelect
                 v-model="groupSelection"
-                :class="MENU_CONTROL"
-              >
-                <option value="">关闭(平铺展示)</option>
-                <option v-for="column in columns.filter((c) => c.type !== 'image')" :key="column.id" :value="column.id">
-                  {{ column.name }}
-                </option>
-              </select>
+                empty-label="关闭(平铺展示)"
+                :options="groupColumnOptions"
+              />
             </MenuField>
           </template>
           <template v-if="columns.some((column) => column.type !== 'image')">
@@ -425,15 +417,11 @@ const WIDTH_ITEMS = [
               分组展示
             </MenuSection>
             <MenuField>
-              <select
+              <MenuSelect
                 v-model="groupBySelection"
-                :class="MENU_CONTROL"
-              >
-                <option value="">关闭</option>
-                <option v-for="column in columns.filter((c) => c.type !== 'image')" :key="column.id" :value="column.id">
-                  {{ column.name }}
-                </option>
-              </select>
+                empty-label="关闭"
+                :options="groupColumnOptions"
+              />
               <!-- 组序手排:开了分组才出现;按当前生效顺序列出各组,↑↓ 即时写回 groupOrder。
                    mt 与 select 拉开间距,px-1.5 对齐 select 的边框内文字。 -->
               <div v-if="props.block.groupBy !== ''" class="mt-1.5 space-y-0.5 px-1.5">

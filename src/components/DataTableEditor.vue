@@ -7,14 +7,7 @@ import { ImagePlusIcon, PlusIcon, Trash2Icon, XIcon } from "@lucide/vue"
 import { isFileDrag, isImageFile, pickImageFile, readImageFile } from "@/lib/image"
 import MenuIcon from "@/components/MenuIcon.vue"
 import { Button } from "@/components/ui/button"
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import BlockDialog from "@/components/BlockDialog.vue"
 import {
   DropdownMenu,
   DropdownMenuItem,
@@ -28,7 +21,7 @@ import { markImageBroken, usableImage } from "@/lib/broken-images"
 import * as dt from "@/lib/data-table"
 import { MAX_DATA_TABLE_COLUMNS } from "@/types/data-table"
 import { BlockMenu, MenuSection, MenuSeparator, MENU_ITEM } from "@/components/settings-menu"
-import { BTN_FIELD, BTN_DIALOG } from "@/components/ui/button/recipes"
+import { BTN_FIELD } from "@/components/ui/button/recipes"
 
 /**
  * 数据表编辑器 —— 编辑那**一个** `.tbl` 文件的界面。
@@ -596,21 +589,18 @@ const MARKER = "w-5.5 shrink-0 text-center font-mono text-12 text-muted-foregrou
 
     <!-- 删除确认:删的是盘上 `.tbl` 里的一行,没有撤销;表被多篇笔记共用时,
          别处也会跟着少一行,得先说清楚。与账目块同一个框(ADR-0037)。 -->
-    <AlertDialog :open="deletingId !== ''" @update:open="(open: boolean) => !open && closeDelete()">
-      <AlertDialogContent class="w-[18.75rem] rounded-block p-5 shadow-pop ring-1 ring-line/70">
-        <AlertDialogHeader>
-          <AlertDialogTitle>删除这一行</AlertDialogTitle>
-          <AlertDialogDescription class="text-12">
-            「{{ deletingSummary === "" ? "这一行" : deletingSummary }}」将从数据表中删除，此操作不可恢复。
-            表被多篇笔记共用时，别处也会跟着少一行。
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter class="mx-0 mb-0 gap-2 rounded-none border-t-0 bg-transparent p-0 pt-3">
-          <Button variant="ghost" :class="BTN_DIALOG" @click="closeDelete">取消</Button>
-          <Button variant="destructive" :class="BTN_DIALOG" @click="confirmDelete">删除</Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <BlockDialog
+      :open="deletingId !== ''"
+      title="删除这一行"
+      :description="`「${deletingSummary === '' ? '这一行' : deletingSummary}」将从数据表中删除，此操作不可恢复。表被多篇笔记共用时，别处也会跟着少一行。`"
+      :width="18.75"
+      @update:open="(open: boolean) => !open && closeDelete()"
+    >
+      <template #action>
+        <n-button size="small" quaternary @click="closeDelete">取消</n-button>
+        <n-button size="small" type="error" @click="confirmDelete">删除</n-button>
+      </template>
+    </BlockDialog>
   </div>
 
   <!-- 读盘 + 解析的等待期（state 停在 loading）：给一句提示而不是空白，

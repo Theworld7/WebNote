@@ -19,6 +19,9 @@ import { createApp, defineComponent, h, nextTick } from "vue"
 // 必须引应用样式表：断言查的是 Tailwind 类的计算几何，不引 style.css 这些类根本不存在。
 import "../src/style.css"
 import { TooltipProvider } from "../src/components/ui/tooltip/index.ts"
+import NaiveProvider from "../src/components/NaiveProvider.vue"
+import { provideSettings } from "../src/composables/useSettings.ts"
+import { provideTheme } from "../src/composables/useTheme.ts"
 import AppSidebar from "../src/components/AppSidebar.vue"
 import { provideWorkspace } from "../src/composables/useWorkspace.ts"
 import { useSidebarLayout, OVERLAY_AT } from "../src/composables/useSidebarLayout.ts"
@@ -86,17 +89,22 @@ const Root = defineComponent({
   setup() {
     provideWorkspace()
     layout = useSidebarLayout()
+    // 侧栏已经是 naive-ui 的那层（按钮 / 下拉 / 输入框），所以主题壳与外观上下文都得在。
+    provideTheme(provideSettings())
     return () =>
-      h(TooltipProvider, null, {
+      h(NaiveProvider, null, {
         default: () =>
-          h("div", { style: "display:flex; gap:16px; height:100%" }, [
-            h("div", { id: "docked", style: "display:flex; height:100%" }, [
-              h(AppSidebar, { width: 232 }),
-            ]),
-            h("div", { id: "overlay", style: "display:flex; height:100%" }, [
-              h(AppSidebar, { width: 232, overlay: true }),
-            ]),
-          ]),
+          h(TooltipProvider, null, {
+            default: () =>
+              h("div", { style: "display:flex; gap:16px; height:100%" }, [
+                h("div", { id: "docked", style: "display:flex; height:100%" }, [
+                  h(AppSidebar, { width: 232 }),
+                ]),
+                h("div", { id: "overlay", style: "display:flex; height:100%" }, [
+                  h(AppSidebar, { width: 232, overlay: true }),
+                ]),
+              ]),
+          }),
       })
   },
 })

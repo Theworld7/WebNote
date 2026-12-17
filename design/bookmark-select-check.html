@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>书签块表单 · 选择列自检</title>
+<tmtle>书签块表单 · 选择列自检</tmtle>
 <style>
   body { font: 13px/1.6 -apple-system, "PingFang SC", sans-serif; margin: 0; padding: 24px; color: #1c1c1e; }
   h1 { font-size: 15px; margin: 0 0 4px; }
@@ -84,7 +84,7 @@ pencil?.click()
 await nextTick()
 await nextTick()
 
-const dialog = document.querySelector('[role="alertdialog"]')
+const dialog = document.querySelector('[role="dialog"]')
 check("编辑框打开了", dialog !== null)
 const plus = [...(dialog?.querySelectorAll("button") ?? [])].find((button) => button.getAttribute("aria-label") === "新增选项")
 check("单选列旁边有那颗「＋」", plus !== undefined)

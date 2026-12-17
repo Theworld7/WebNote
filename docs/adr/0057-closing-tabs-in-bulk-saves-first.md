@@ -4,8 +4,8 @@ The tab's right-click menu was the file's menu — copy path, reveal, rename, de
 about tabs. Closing five tabs meant five clicks on five small X's, and the one thing a tab menu is
 for was missing.
 
-**The decision.** `FileMenuItems` grows a `fromTab` flag that adds three items ahead of the file
-actions: `关闭其他`, `关闭左侧`, `关闭右侧`. Same component, same file, one menu (ADR-0046) — the tree
+**The decision.** The file menu grows a `fromTab` flag that adds three items ahead of the file
+actions: `关闭其他`, `关闭左侧`, `关闭右侧`. Same list, same file, one menu (ADR-0046) — the tree
 row has no neighbours on either side, so this is the one thing the tab surface legitimately adds.
 The items go first because closing tabs is what a tab's menu is opened for; the file actions follow
 unchanged.
@@ -50,3 +50,8 @@ leave you on whichever tab happened to survive.
   "save first" rule above becomes the thing that makes it cheap.
 - Someone asks for "close all" or "close saved tabs": both are the same function with a different
   set, so they belong here rather than as new menu items with their own logic.
+
+## Note (ADR-0063)
+
+The menu moved to Naive UI, so the flag lives on the option list (`useFileMenu`) rather than on a
+component. The three items, their order and their grey-out rules are unchanged.

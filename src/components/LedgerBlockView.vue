@@ -5,14 +5,7 @@ import type { LedgerSection } from "@/lib/ledger"
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 import { PlusIcon, Settings2Icon, Trash2Icon, XIcon } from "@lucide/vue"
 import { Button } from "@/components/ui/button"
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import BlockDialog from "@/components/BlockDialog.vue"
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -40,7 +33,6 @@ import {
   MENU_HINT,
   TOOL_PILL,
 } from "@/components/settings-menu"
-import { BTN_DIALOG } from "@/components/ui/button/recipes"
 import { NOTICE_TEXT_TIGHT } from "@/components/ui/notice/recipes"
 
 /**
@@ -775,16 +767,12 @@ function removeEntry(row: DataRow): void {
 
 // ---- 块设置 ----
 
-function setIncomeColumn(event: Event): void {
-  const target = event.target
-  if (!(target instanceof HTMLSelectElement)) return
-  updateBlockSettings(props.block.id, { incomeColumnId: target.value })
+function setIncomeColumn(value: string): void {
+  updateBlockSettings(props.block.id, { incomeColumnId: value })
 }
 
-function setExpenseColumn(event: Event): void {
-  const target = event.target
-  if (!(target instanceof HTMLSelectElement)) return
-  updateBlockSettings(props.block.id, { expenseColumnId: target.value })
+function setExpenseColumn(value: string): void {
+  updateBlockSettings(props.block.id, { expenseColumnId: value })
 }
 
 function toggleBalance(checked: boolean): void {
@@ -792,16 +780,12 @@ function toggleBalance(checked: boolean): void {
 }
 
 /** 排序字段。空串 = 不排序(回到表内行序)。方向留着不动,下次选字段即生效。 */
-function setSortColumn(event: Event): void {
-  const target = event.target
-  if (!(target instanceof HTMLSelectElement)) return
-  updateBlockSettings(props.block.id, { sortColumnId: target.value })
+function setSortColumn(value: string): void {
+  updateBlockSettings(props.block.id, { sortColumnId: value })
 }
 
-function setSortDirection(event: Event): void {
-  const target = event.target
-  if (!(target instanceof HTMLSelectElement)) return
-  updateBlockSettings(props.block.id, { sortDirection: target.value === "asc" ? "asc" : "desc" })
+function setSortDirection(value: string): void {
+  updateBlockSettings(props.block.id, { sortDirection: value === "asc" ? "asc" : "desc" })
 }
 
 /**
@@ -825,6 +809,26 @@ const dateColumns = computed(() => columns.value.filter((column) => column.type 
 
 /** 可排序列:图片列除外(data URI 排序没有意义,投影也是空串)。 */
 const sortableColumns = computed(() => columns.value.filter((column) => column.type !== "image"))
+
+/** 设置菜单里几个下拉的选项。 */
+const columnOptions = computed(() => columns.value.map((column) => ({ value: column.id, label: column.name })))
+
+/** 分组那个下拉：日期列先给「按月」，其余列按列分组。 */
+const groupOptions = computed(() => [
+  ...dateColumns.value.map((column) => ({ value: `month:${column.id}`, label: `按月 · ${column.name}` })),
+  ...columns.value.map((column) => ({ value: column.id, label: `按列 · ${column.name}` })),
+])
+
+/** 可排序列的下拉选项。 */
+const sortableColumnOptions = computed(() =>
+  sortableColumns.value.map((column) => ({ value: column.id, label: column.name })),
+)
+
+/** 排序方向那两个选项。 */
+const DIRECTION_OPTIONS = [
+  { value: "desc", label: "倒序" },
+  { value: "asc", label: "正序" },
+]
 
 // ---- 块设置 · 页签 ----
 
@@ -993,43 +997,44 @@ function removeView(): void {
         <BlockMenu :width="15.5" align="end">
           <MenuSection>收入列</MenuSection>
           <MenuField>
-            <select :class="MENU_CONTROL" :value="props.block.incomeColumnId" @change="setIncomeColumn">
-              <option value="">未设置</option>
-              <option v-for="column in columns" :key="column.id" :value="column.id">{{ column.name }}</option>
-            </select>
+            <MenuSelect
+              :model-value="props.block.incomeColumnId"
+              empty-label="未设置"
+              :options="columnOptions"
+              @update:model-value="(value: string) => setIncomeColumn(value)"
+            />
           </MenuField>
           <MenuSection>支出列</MenuSection>
           <MenuField>
-            <select :class="MENU_CONTROL" :value="props.block.expenseColumnId" @change="setExpenseColumn">
-              <option value="">未设置</option>
-              <option v-for="column in columns" :key="column.id" :value="column.id">{{ column.name }}</option>
-            </select>
+            <MenuSelect
+              :model-value="props.block.expenseColumnId"
+              empty-label="未设置"
+              :options="columnOptions"
+              @update:model-value="(value: string) => setExpenseColumn(value)"
+            />
           </MenuField>
           <MenuSeparator />
           <MenuSection>分组</MenuSection>
           <MenuField>
-            <select v-model="groupSelection" :class="MENU_CONTROL">
-              <option value="">不分组</option>
-              <option v-for="column in dateColumns" :key="'m' + column.id" :value="'month:' + column.id">按月 · {{ column.name }}</option>
-              <option v-for="column in columns" :key="'c' + column.id" :value="column.id">按列 · {{ column.name }}</option>
-            </select>
+            <MenuSelect v-model="groupSelection" empty-label="不分组" :options="groupOptions" />
           </MenuField>
           <MenuSeparator />
           <MenuSection>排序</MenuSection>
           <div class="flex gap-1 px-2 pb-1.5">
-            <select :class="[MENU_CONTROL, 'min-w-0 flex-1']" :value="props.block.sortColumnId" @change="setSortColumn">
-              <option value="">不排序</option>
-              <option v-for="column in sortableColumns" :key="column.id" :value="column.id">{{ column.name }}</option>
-            </select>
-            <select
-              :class="[MENU_CONTROL, 'w-[3.875rem] disabled:opacity-40']"
-              :value="props.block.sortDirection"
+            <MenuSelect
+              class="min-w-0 flex-1"
+              :model-value="props.block.sortColumnId"
+              empty-label="不排序"
+              :options="sortableColumnOptions"
+              @update:model-value="(value: string) => setSortColumn(value)"
+            />
+            <MenuSelect
+              class="w-[3.875rem]"
+              :model-value="props.block.sortDirection"
+              :options="DIRECTION_OPTIONS"
               :disabled="props.block.sortColumnId === ''"
-              @change="setSortDirection"
-            >
-              <option value="desc">倒序</option>
-              <option value="asc">正序</option>
-            </select>
+              @update:model-value="(value: string) => setSortDirection(value)"
+            />
           </div>
           <!--
             筛选页签:一支 = 一组「列 = 值」(组内 AND),块顶按支切换。页签上的字只写值,跟着条件现算,
@@ -1340,21 +1345,18 @@ function removeView(): void {
 
     <!-- 删除确认:删的是盘上数据表里的一行,没有撤销;表被多篇笔记共用时,
          别处也会跟着少一行,得先说清楚。 -->
-    <AlertDialog :open="deletingId !== ''" @update:open="(open: boolean) => !open && closeDelete()">
-      <AlertDialogContent class="w-[18.75rem] rounded-block p-5 shadow-pop ring-1 ring-line/70">
-        <AlertDialogHeader>
-          <AlertDialogTitle>删除这一笔</AlertDialogTitle>
-          <AlertDialogDescription class="text-12">
-            「{{ deletingSummary === "" ? "这一行" : deletingSummary }}」将从数据表中删除，此操作不可恢复。
-            表被多篇笔记共用时，别处也会跟着少一行。
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter class="mx-0 mb-0 gap-2 rounded-none border-t-0 bg-transparent p-0 pt-3">
-          <Button variant="ghost" :class="BTN_DIALOG" @click="closeDelete">取消</Button>
-          <Button variant="destructive" :class="BTN_DIALOG" @click="confirmDelete">删除</Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <BlockDialog
+      :open="deletingId !== ''"
+      title="删除这一笔"
+      :description="`「${deletingSummary === '' ? '这一行' : deletingSummary}」将从数据表中删除，此操作不可恢复。表被多篇笔记共用时，别处也会跟着少一行。`"
+      :width="18.75"
+      @update:open="(open: boolean) => !open && closeDelete()"
+    >
+      <template #action>
+        <n-button size="small" quaternary @click="closeDelete">取消</n-button>
+        <n-button size="small" type="error" @click="confirmDelete">删除</n-button>
+      </template>
+    </BlockDialog>
   </ReferenceBlockShell>
 
   <!-- 日期浮层:挂到 body 上、fixed 定位 —— 账目表外面是横向滚动容器,格内浮层会被裁掉。

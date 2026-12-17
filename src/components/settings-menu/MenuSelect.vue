@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from "vue"
-import { MENU_CONTROL } from "./recipes"
+import { computed } from "vue"
 
 /**
  * 设置菜单里的下拉控件。
@@ -11,32 +11,42 @@ import { MENU_CONTROL } from "./recipes"
  *
  * 写回只走 `update:modelValue`，事件里已经是字符串 —— 原来每个调用点各自
  * `(event.target as HTMLSelectElement)`，取一次值断言一次。
+ *
+ * **本体是 naive-ui 的 `n-select`**（ADR-0064）：原生 `<select>` 的弹层由系统画，
+ * 项目只能靠元素底色与 `option` 的显式色去迁就它（ADR-0020）。这一层换成
+ * `n-select` 之后，弹层也是应用自己的 DOM —— 颜色、圆角、层级都走同一套 token。
  */
-withDefaults(
+const props = withDefaults(
   defineProps<{
     modelValue: string
     options: readonly { value: string; label: string }[]
     /** 第一项「未选」的文案。不给就不加这一项。 */
     emptyLabel?: string
+    /** 禁用（比如排序方向那支在没选排序列时）。 */
+    disabled?: boolean
     class?: HTMLAttributes["class"]
   }>(),
-  { emptyLabel: undefined, class: undefined },
+  { emptyLabel: undefined, disabled: false, class: undefined },
 )
 
 const emit = defineEmits<{ (event: "update:modelValue", value: string): void }>()
 
-function onChange(event: Event): void {
-  const target = event.target
-  if (!(target instanceof HTMLSelectElement)) return
-  emit("update:modelValue", target.value)
-}
+/** 「未选」那支恒是空串。 */
+const items = computed(() => [
+  ...(props.emptyLabel !== undefined ? [{ label: props.emptyLabel, value: "" }] : []),
+  ...props.options.map((option) => ({ label: option.label, value: option.value })),
+])
 </script>
 
 <template>
-  <select :class="[MENU_CONTROL, $props.class]" :value="modelValue" @change="onChange">
-    <option v-if="emptyLabel !== undefined" value="">{{ emptyLabel }}</option>
-    <option v-for="option in options" :key="option.value" :value="option.value">
-      {{ option.label }}
-    </option>
-  </select>
+  <n-select
+    size="small"
+    class="w-full"
+    :class="props.class"
+    :value="props.modelValue"
+    :options="items"
+    :disabled="props.disabled"
+    :consistent-menu-width="false"
+    @update:value="(value: string) => emit('update:modelValue', value)"
+  />
 </template>
