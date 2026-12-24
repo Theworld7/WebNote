@@ -35,6 +35,9 @@ const { setLayoutMode, setLayoutColumns, addLayoutCell, removeLayoutCell, insert
 
 const isGrid = computed(() => props.block.mode === "grid")
 
+/** 每格的有序序号表只算一次 —— 模板若在 v-for 里逐子块调 `orderedIndexesOf(cell)` 会退化成 O(k²)。 */
+const cellOrderedIndexes = computed(() => props.block.cells.map((cell) => orderedIndexesOf(cell)))
+
 /** 网格列数 → inline style。flex 不认列数，style 传 undefined 让容器走 flex 类。 */
 const gridStyle = computed(() =>
   isGrid.value ? { gridTemplateColumns: `repeat(${props.block.columns ?? 2}, minmax(0, 1fr))` } : undefined,
@@ -152,7 +155,7 @@ function isDropTarget(cellIndex: number): boolean {
           :key="child.id"
           :block="child"
           :repaint="repaint"
-          :ordered-index="orderedIndexesOf(cell).get(child.id) ?? 0"
+          :ordered-index="cellOrderedIndexes[cellIndex]?.get(child.id) ?? 0"
           :dragging="false"
           drop-edge="none"
           in-cell

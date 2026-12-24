@@ -58,6 +58,22 @@ const meta = computed(() => blockTypeMeta(props.blockType))
  */
 const insertAbove = ref(false)
 
+/**
+ * 关闭态不挂载 `DropdownMenu` 组件树：300 块笔记里两套常驻 Dropdown 上下文约占 145ms 首屏挂载，
+ * 而菜单一次都没开过。首次打开（含 `/` 程序化打开）时挂载，之后常驻不拆 —— 关闭动画、
+ * `close-auto-focus` 焦点回收与 reka 的 Presence 卸载因此完全走原路。
+ */
+const typeMenuMounted = ref(props.openMenu === "type")
+const actionMenuMounted = ref(props.openMenu === "action")
+
+watch(
+  () => props.openMenu,
+  (open) => {
+    if (open === "type") typeMenuMounted.value = true
+    if (open === "action") actionMenuMounted.value = true
+  },
+)
+
 /** 检索词：菜单里敲的拼音首字母（`dmk` 筛出代码块）。菜单一换一关就清空，下次敲 `/` 是干净的。 */
 const typeQuery = ref("")
 
@@ -267,6 +283,7 @@ function onQueryKey(event: KeyboardEvent, pick: (type: BlockType) => void) {
     >
     <!-- +：在当前块上/下方插入，方向由菜单里的位置两项决定。`/` 输入时复用同一个菜单，只是 mode 换成 convert。 -->
     <DropdownMenu
+      v-if="typeMenuMounted"
       :open="openMenu === 'type'"
       @update:open="(open: boolean) => emit('update:openMenu', open ? 'type' : '')"
     >
@@ -325,6 +342,16 @@ function onQueryKey(event: KeyboardEvent, pick: (type: BlockType) => void) {
         <BlockTypeMenuItems v-else :query="typeQuery" :exclude="excludeTypes" @pick="(type: BlockType) => emit('retype', type)" />
       </BlockMenu>
     </DropdownMenu>
+    <Button
+      v-else
+      variant="ghost"
+      :class="[TOOL, inside && 'bg-muted']"
+      aria-label="添加块"
+      @click="emit('update:openMenu', 'type')"
+      @keydown.arrow-down.prevent="emit('update:openMenu', 'type')"
+    >
+      <PlusIcon class="size-3.5" />
+    </Button>
 
     <!-- 类型图标：点击开块操作菜单，按住拖动则是排序手柄。
          与类型菜单左列同源（都取 BLOCK_TYPES 的 icon）—— hover 上来一眼就知道在操作什么块。
@@ -332,6 +359,7 @@ function onQueryKey(event: KeyboardEvent, pick: (type: BlockType) => void) {
          这里只负责按下点与 `data-drag-handle` 这个契约属性 —— 别加 `draggable`，
          原生拖拽会吞掉滚轮事件。 -->
     <DropdownMenu
+      v-if="actionMenuMounted"
       :open="openMenu === 'action'"
       @update:open="(open: boolean) => emit('update:openMenu', open ? 'action' : '')"
     >
@@ -380,5 +408,16 @@ function onQueryKey(event: KeyboardEvent, pick: (type: BlockType) => void) {
         </DropdownMenuItem>
       </BlockMenu>
     </DropdownMenu>
+    <Button
+      v-else
+      variant="ghost"
+      :class="[GRIP, inside && 'bg-muted']"
+      data-drag-handle="true"
+      :aria-label="`${meta.label}块操作菜单，拖动可重排`"
+      @click="emit('update:openMenu', 'action')"
+      @keydown.arrow-down.prevent="emit('update:openMenu', 'action')"
+    >
+      <component :is="meta.icon" class="size-3.5" />
+    </Button>
   </div>
 </template>
