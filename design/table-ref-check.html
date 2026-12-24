@@ -134,7 +134,7 @@ check("原块一个字段都没动（纯函数）", bookmark.nameColumn === "c1"
 // 账目的分组方式 / 排序方向是「我按什么读这本账」，与列 id 无关，留着。
 const ledger = { ...createBlock("ledger"), path: OLD, incomeColumnId: "i", expenseColumnId: "e", groupColumnId: "g", sortColumnId: "s", groupMode: "month", sortDirection: "asc", showBalance: false, views: [{ id: "v1", name: "", filters: [{ columnId: "i", value: "餐费" }] }], viewId: "v1" }
 const ledgerNext = rebindBlock(ledger, TABLE_A)
-check("账目：四个列 id 全清", ledgerNext.incomeColumnId === "" && ledgerNext.expenseColumnId === "" && ledgerNext.groupColumnId === "" && ledgerNext.sortColumnId === "")
+check("账目：列 id 全清(含单金额列)", ledgerNext.incomeColumnId === "" && ledgerNext.expenseColumnId === "" && ledgerNext.amountColumnId === "" && ledgerNext.groupColumnId === "" && ledgerNext.sortColumnId === "")
 check("账目：分组方式 / 排序方向 / 余额开关保留", ledgerNext.groupMode === "month" && ledgerNext.sortDirection === "asc" && ledgerNext.showBalance === false)
 check("账目：页签与选中项全清（条件里的列 id 属于旧表）", ledgerNext.views === undefined && ledgerNext.viewId === undefined, JSON.stringify(ledgerNext.views))
 

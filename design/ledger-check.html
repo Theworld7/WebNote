@@ -19,7 +19,7 @@
 <script type="module">
 import { BLOCK_TYPES, CELL_EXCLUDED_TYPES, createBlock, createLedgerBlock, createKanbanBlock, createGalleryBlock, createStatBlock, blockText, cloneBlock, retypeBlock } from "../src/lib/blocks.ts"
 import { filterRowsByValue, filterRowsByValues, columnValues } from "../src/lib/data-table.ts"
-import { createLedgerPreset, createLedgerView, formatAmount, formatExpense, formatIncome, formatYuan, ledgerFilters, ledgerSections, ledgerSort, ledgerTabs, ledgerViewLabel, sortRows, sumRows, balanceMap } from "../src/lib/ledger.ts"
+import { createLedgerPreset, createLedgerView, formatAmount, formatExpense, formatIncome, formatYuan, ledgerFilters, ledgerKindColumn, ledgerSections, ledgerSort, ledgerTabs, ledgerViewLabel, resolveLedgerAmount, sortRows, sumRows, balanceMap } from "../src/lib/ledger.ts"
 import { sumColumn, formatGrouped } from "../src/lib/data-table.ts"
 import { blocksToHtml } from "../src/lib/html/serialize.ts"
 import { parseHtml } from "../src/lib/html/parse.ts"
@@ -461,6 +461,46 @@ check("老 data-filters 迁移成一支页签（没选中任何一支 = 全部�
   JSON.stringify(legacyRound[0].views))
 check("迁移后再存写的是 data-views（不再写 data-filters）",
   !blocksToHtml(legacyRound, sLookup).includes("data-filters") && blocksToHtml(legacyRound, sLookup).includes("data-views"))
+
+// ---------- 单金额列 + 收支类型单选列 ----------
+
+note("单金额列映射(类型 select + 金额 number)")
+const mKind = { id: "m2", name: "类型", type: "select", options: [{ id: "opt-out", name: "支出" }, { id: "opt-in", name: "收入" }] }
+const mCols = [
+  { id: "m1", name: "日期", type: "date", options: [] },
+  mKind,
+  { id: "m3", name: "金额", type: "number", options: [] },
+  { id: "m4", name: "分类", type: "select", options: [{ id: "opt-food", name: "餐饮" }] },
+]
+const mRows = [
+  { id: "mr1", values: { m1: "2026-12-01", m2: "opt-in", m3: 500, m4: null } },
+  { id: "mr2", values: { m1: "2026-12-02", m2: "opt-out", m3: 30, m4: "opt-food" } },
+  { id: "mr3", values: { m1: "2026-12-03", m2: "opt-out", m3: 20.5, m4: "opt-food" } },
+]
+const mTable = { version: 1, columns: mCols, rows: mRows }
+const mSource = resolveLedgerAmount("m3", mCols, mRows)
+check("resolveLedgerAmount 认出金额列并自动配对类型列", mSource !== null && mSource.column.id === "m3" && mSource.kind?.id === "m2")
+check("空 / 失效 amountColumnId 返回 null(退回旧双列口径)",
+  resolveLedgerAmount("", mCols, mRows) === null && resolveLedgerAmount("gone", mCols, mRows) === null)
+const mTotals = sumRows(mRows, null, null, mSource)
+check("单金额列求和:收入 500 支出 50.5 净 449.5",
+  mTotals.income === 500 && mTotals.expense === 50.5 && Math.abs(mTotals.net - 449.5) < 1e-9, JSON.stringify(mTotals))
+const mBal = balanceMap(mRows, null, null, mSource)
+check("单金额列逐行余额 500 / 470 / 449.5", mBal.get("mr1") === 500 && mBal.get("mr2") === 470 && Math.abs((mBal.get("mr3") ?? 0) - 449.5) < 1e-9)
+const onlyOutKind = { ...mKind, options: [{ id: "opt-out", name: "支出" }] }
+const onlyOutRows = [{ id: "or1", values: { m2: "opt-out", m3: 9 } }]
+check("类型列目前只有「支出」选项时也能认出收支列", ledgerKindColumn([mKind, mCols[2]], mCols[2], []) !== null && ledgerKindColumn([onlyOutKind, mCols[2]], mCols[2], onlyOutRows)?.id === "m2")
+
+const mBlock = createLedgerBlock("个账.tbl", "", "", true, "none", "", "m1", "desc")
+mBlock.amountColumnId = "m3"
+const mHtml = blocksToHtml([mBlock], () => mTable)
+check("单金额列写 data-amount,不写 data-income/data-expense",
+  mHtml.includes('data-amount="m3"') && !mHtml.includes("data-income=") && !mHtml.includes("data-expense="), mHtml.slice(0, 180))
+check("单金额列快照带正负号与结余", mHtml.includes("−30.00") && mHtml.includes("+500.00") && mHtml.includes("结余 ¥449.50"), mHtml)
+check("单金额列合计格写净额 449.50", mHtml.includes('<tfoot>') && mHtml.includes(">449.50</td>"), mHtml)
+const mRound = parseHtml(mHtml)[0]
+check("data-amount 序列化往返一致", mRound.type === "ledger" && mRound.amountColumnId === "m3", JSON.stringify(mRound))
+check("缺省块不写 data-amount", !blocksToHtml([createLedgerBlock("空.tbl")], () => null).includes("data-amount="))
 
 // ---------- 收尾 ----------
 

@@ -48,6 +48,7 @@ export function rebindBlock(block: Block, path: string): Block | null {
         path,
         incomeColumnId: "",
         expenseColumnId: "",
+        amountColumnId: "",
         groupColumnId: "",
         sortColumnId: "",
       }

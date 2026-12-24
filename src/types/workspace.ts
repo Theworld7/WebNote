@@ -316,6 +316,13 @@ export interface LedgerBlock {
   incomeColumnId: string
   /** 支出列的列 id。空 = 未设置(礼账场景只设收入列)。 */
   expenseColumnId: string
+  /**
+   * 单「金额」列的列 id(设置菜单里的「金额」映射)。非空时优先于收入 / 支出两列:
+   * 一行是收入还是支出由表里含「收入 / 支出」的单选(或文本)列判定,适配
+   * 「类型 select + 金额 number」的记账表。缺省 / 空串走旧 income / expense 口径,
+   * 不落盘默认空值 —— 与「缺省不落存储」同一立场。
+   */
+  amountColumnId?: string
   /** 是否显示余额列(逐行累计)。默认 true,`false` 才落盘 —— 与「缺省不落存储」同一口径。 */
   showBalance: boolean
   /** 分组方式。缺省 `none` 平铺。 */

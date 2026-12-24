@@ -5,8 +5,8 @@ import type { ListBlockType } from "@/lib/blocks"
 import { cellValue, filterRowsByValue, filterRowsByValues, formatGrouped, groupRows, kanbanCardColor, STAT_PRECISION_DEFAULT, sumColumn, valueText } from "@/lib/data-table"
 import { galleryUnits } from "@/lib/gallery"
 import type { GalleryUnit } from "@/lib/gallery"
-import { balanceMap, encodeLedgerViews, formatAmount, formatExpense, formatIncome, formatYuan, ledgerFilters, ledgerSections, ledgerSort, sortRows, sumRows } from "@/lib/ledger"
-import type { LedgerSection, LedgerTotals } from "@/lib/ledger"
+import { amountDirection, balanceMap, encodeLedgerViews, formatAmount, formatExpense, formatIncome, formatYuan, ledgerFilters, ledgerSections, ledgerSort, resolveLedgerAmount, sortRows, sumRows } from "@/lib/ledger"
+import type { LedgerAmountSource, LedgerSection, LedgerTotals } from "@/lib/ledger"
 import { escapeHtml, escapeTextToHtml, linkDomain, linkIcon, runsText, runsToHtml } from "@/lib/inline"
 import {
   SUBSCRIPTION_ROLE_ATTRS,
@@ -820,6 +820,8 @@ function ledgerHtml(block: LedgerBlock, table: DataTable | null): string {
   const attrs = [`data-ledger="${escapeHtml(block.path)}"`]
   if (block.incomeColumnId !== "") attrs.push(`data-income="${escapeHtml(block.incomeColumnId)}"`)
   if (block.expenseColumnId !== "") attrs.push(`data-expense="${escapeHtml(block.expenseColumnId)}"`)
+  const amountColumnId = block.amountColumnId ?? ""
+  if (amountColumnId !== "") attrs.push(`data-amount="${escapeHtml(amountColumnId)}"`)
   if (!block.showBalance) attrs.push(`data-balance="false"`)
   if (block.groupMode !== "none" && block.groupColumnId !== "") {
     attrs.push(`data-group-mode="${block.groupMode}"`)
@@ -839,10 +841,11 @@ function ledgerHtml(block: LedgerBlock, table: DataTable | null): string {
   const openTag = `<div class="note-ledger" ${attrs.join(" ")}>`
   if (table === null || table.rows.length === 0) return openTag + "</div>"
 
+  const amount = resolveLedgerAmount(amountColumnId, table.columns, table.rows)
   const income = block.incomeColumnId === "" ? null : table.columns.find((column) => column.id === block.incomeColumnId) ?? null
   const expense = block.expenseColumnId === "" ? null : table.columns.find((column) => column.id === block.expenseColumnId) ?? null
   const groupColumn = block.groupMode === "none" ? null : table.columns.find((column) => column.id === block.groupColumnId) ?? null
-  const hasMoney = income !== null || expense !== null
+  const hasMoney = amount !== null || income !== null || expense !== null
   const showBalance = block.showBalance && hasMoney
   // 筛选先收窄,再排序、分节 —— 余额与合计都只算筛出的行(ADR-0054)。收窄按**当前页签**
   // 的条件走:导出的是「你眼前那一本」,切到别的页签再导出就是另一本(ADR-0055)。
@@ -856,10 +859,10 @@ function ledgerHtml(block: LedgerBlock, table: DataTable | null): string {
     mode: groupColumn === null ? "none" : block.groupMode,
     column: groupColumn,
     monthOrder: sort.monthOrder,
-  })
+  }, amount)
   // 余额按**筛出的行**的原始行序累计 —— 排序只改展示序,不改「这一笔之后账户里剩多少」;
   // 筛选则是「这本账」的边界,余额从筛出的第一行起算(ADR-0054)。
-  const balances = showBalance ? balanceMap(kept, income, expense) : null
+  const balances = showBalance ? balanceMap(kept, income, expense, amount) : null
 
   const allSections = loose === null ? sections : [...sections, loose]
   const columnCount = table.columns.length + (balances === null ? 0 : 1)
@@ -870,8 +873,14 @@ function ledgerHtml(block: LedgerBlock, table: DataTable | null): string {
   const rowLine = (row: DataRow): string => {
     const cells = table.columns.map((column) => {
       const value = cellValue(row, column)
-      if (column === income) return wrap("td", escapeHtml(typeof value === "number" ? formatIncome(value) : ""), ' class="num in"')
-      if (column === expense) return wrap("td", escapeHtml(typeof value === "number" ? formatExpense(value) : ""), ' class="num ex"')
+      if (amount !== null && column === amount.column) {
+        if (typeof value !== "number") return wrap("td", "", ' class="num"')
+        return amountDirection(row, amount.kind) === "income"
+          ? wrap("td", escapeHtml(formatIncome(value)), ' class="num in"')
+          : wrap("td", escapeHtml(formatExpense(value)), ' class="num ex"')
+      }
+      if (amount === null && column === income) return wrap("td", escapeHtml(typeof value === "number" ? formatIncome(value) : ""), ' class="num in"')
+      if (amount === null && column === expense) return wrap("td", escapeHtml(typeof value === "number" ? formatExpense(value) : ""), ' class="num ex"')
       return wrap("td", escapeTextToHtml(valueText(value, column)))
     })
     if (balances !== null) {
@@ -900,10 +909,10 @@ function ledgerHtml(block: LedgerBlock, table: DataTable | null): string {
 
   const parts = ["<table>", "  <thead>", headLine, "  </thead>", "  <tbody>", ...bodyLines, "  </tbody>"]
   if (hasMoney) {
-    const totals = sumRows(kept, income, expense)
+    const totals = sumRows(kept, income, expense, amount)
     parts.push(
       "  <tfoot>",
-      `      <tr>${ledgerTotalsCells(table.columns, income, expense, totals)}${wrap("td", escapeHtml(`结余 ${formatYuan(totals.net)}`), ' class="num"')}</tr>`,
+      `      <tr>${ledgerTotalsCells(table.columns, income, expense, totals, amount)}${wrap("td", escapeHtml(`结余 ${formatYuan(totals.net)}`), ' class="num"')}</tr>`,
       "  </tfoot>",
     )
   }
@@ -918,12 +927,14 @@ function ledgerTotalsCells(
   income: DataColumn | null,
   expense: DataColumn | null,
   totals: LedgerTotals,
+  amount: LedgerAmountSource | null = null,
 ): string {
   let labeled = false
   return columns
     .map((column) => {
-      if (column === income) return wrap("td", escapeHtml(formatIncome(totals.income)), ' class="num in"')
-      if (column === expense) return wrap("td", escapeHtml(formatExpense(totals.expense)), ' class="num ex"')
+      if (amount !== null && column === amount.column) return wrap("td", escapeHtml(formatAmount(totals.net)), ' class="num"')
+      if (amount === null && column === income) return wrap("td", escapeHtml(formatIncome(totals.income)), ' class="num in"')
+      if (amount === null && column === expense) return wrap("td", escapeHtml(formatExpense(totals.expense)), ' class="num ex"')
       if (!labeled) {
         labeled = true
         return wrap("td", "合计", ' class="lbl"')

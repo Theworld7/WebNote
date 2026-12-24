@@ -21,7 +21,7 @@ import { useDateCellPanel } from "@/composables/useDateCellPanel"
 import { useToast } from "@/composables/useToast"
 import { cn } from "@/lib/utils"
 import * as dt from "@/lib/data-table"
-import { balanceMap, createLedgerView, formatAmount, formatExpense, formatIncome, formatYuan, ledgerFilters, ledgerSections, ledgerSort, ledgerTabs, ledgerViewLabel, sortRows, sumRows } from "@/lib/ledger"
+import { amountDirection, balanceMap, createLedgerView, formatAmount, formatExpense, formatIncome, formatYuan, ledgerFilters, ledgerSections, ledgerSort, ledgerTabs, ledgerViewLabel, resolveLedgerAmount, sortRows, sumRows } from "@/lib/ledger"
 import {
   BlockMenu,
   MenuSection,
@@ -76,7 +76,10 @@ const expenseColumn = computed<DataColumn | null>(() =>
   props.block.expenseColumnId === "" ? null : columns.value.find((column) => column.id === props.block.expenseColumnId) ?? null,
 )
 
-const hasMoney = computed(() => incomeColumn.value !== null || expenseColumn.value !== null)
+/** 单「金额」列口径:设了 `amountColumnId` 且列还在时优先于旧收入 / 支出两列。 */
+const amountSource = computed(() => resolveLedgerAmount(props.block.amountColumnId ?? "", columns.value, rows.value))
+
+const hasMoney = computed(() => amountSource.value !== null || incomeColumn.value !== null || expenseColumn.value !== null)
 
 /** 分组列。month 模式下是日期列,column 模式下是任意列;被删后落空退化为平铺。 */
 const groupColumn = computed<DataColumn | null>(() =>
@@ -207,7 +210,7 @@ const listedSections = computed(() => {
         const row = byId.get(id)
         return row === undefined ? [] : [row]
       })
-      return { key: section.key, title: section.title, rows, totals: sumRows(rows, incomeColumn.value, expenseColumn.value) }
+      return { key: section.key, title: section.title, rows, totals: sumRows(rows, incomeColumn.value, expenseColumn.value, amountSource.value) }
     }
     const sections = frozen.map(rebuild)
     // 防御:快照之外的行(松手会连快照一起作废,所以理论上不会有)别让数据因为这个
@@ -215,7 +218,7 @@ const listedSections = computed(() => {
     const known = new Set(frozen.flatMap((section) => section.rowIds))
     const extra = displayRows.value.filter((row) => !known.has(row.id))
     if (extra.length > 0) {
-      sections.push({ key: "__frozen_extra__", title: "", rows: extra, totals: sumRows(extra, incomeColumn.value, expenseColumn.value) })
+      sections.push({ key: "__frozen_extra__", title: "", rows: extra, totals: sumRows(extra, incomeColumn.value, expenseColumn.value, amountSource.value) })
     }
     return sections
   }
@@ -224,7 +227,7 @@ const listedSections = computed(() => {
     mode: groupColumn.value === null ? "none" : props.block.groupMode,
     column: groupColumn.value,
     monthOrder: sort.value.monthOrder,
-  })
+  }, amountSource.value)
   return loose === null ? sections : [...sections, loose]
 })
 
@@ -239,18 +242,18 @@ const allSections = computed<readonly LedgerSection[]>(() => {
   const sections = listedSections.value
   if (draft === null) return sections
   return [
-    { key: DRAFT_SECTION_KEY, title: "", rows: [draft], totals: sumRows([draft], incomeColumn.value, expenseColumn.value) },
+    { key: DRAFT_SECTION_KEY, title: "", rows: [draft], totals: sumRows([draft], incomeColumn.value, expenseColumn.value, amountSource.value) },
     ...sections,
   ]
 })
 
 /** 逐行累计余额(键 = 行 id)。按**筛出行的原始行序**算 —— 排序与分组只改展示顺序;筛选是这本账的边界。 */
 const balances = computed<Map<string, number> | null>(() =>
-  props.block.showBalance && hasMoney.value ? balanceMap(filteredRows.value, incomeColumn.value, expenseColumn.value) : null,
+  props.block.showBalance && hasMoney.value ? balanceMap(filteredRows.value, incomeColumn.value, expenseColumn.value, amountSource.value) : null,
 )
 
 /** 底部合计。跟着筛选走:合计的必须是眼前看得见的那些行。 */
-const totals = computed(() => sumRows(filteredRows.value, incomeColumn.value, expenseColumn.value))
+const totals = computed(() => sumRows(filteredRows.value, incomeColumn.value, expenseColumn.value, amountSource.value))
 
 /** 某行在金额列上的数值。非数字(null / 文本)返回 null,展示为空格。 */
 function moneyAt(row: DataRow, column: DataColumn | null): number | null {
@@ -276,14 +279,30 @@ function cellText(row: DataRow, column: DataColumn): string {
   return dt.valueText(value, column)
 }
 
-/** 右对齐(等宽数字)的列:数字列与两个金额列 —— 表体、合计行、编辑按钮共用同一条判据。 */
+function isAmountColumn(column: DataColumn): boolean {
+  return amountSource.value !== null && amountSource.value.column === column
+}
+
+function amountCellText(row: DataRow): string {
+  const source = amountSource.value
+  if (source === null) return ""
+  const value = moneyAt(row, source.column)
+  if (value === null) return ""
+  return amountDirection(row, source.kind) === "income" ? formatIncome(value) : formatExpense(value)
+}
+
+function isIncomeAmountRow(row: DataRow): boolean {
+  return amountDirection(row, amountSource.value?.kind ?? null) === "income"
+}
+
+/** 右对齐(等宽数字)的列:数字列与金额列 —— 表体、合计行、编辑按钮共用同一条判据。 */
 function isNumberish(column: DataColumn): boolean {
-  return column.type === "number" || column === incomeColumn.value || column === expenseColumn.value
+  return column.type === "number" || column === incomeColumn.value || column === expenseColumn.value || isAmountColumn(column)
 }
 
 /** 合计标签的落点:第一个非金额列的下标。全列都是金额列时返回 -1,不画标签。 */
 const labelIndex = computed(() =>
-  columns.value.findIndex((column) => column !== incomeColumn.value && column !== expenseColumn.value),
+  columns.value.findIndex((column) => column !== incomeColumn.value && column !== expenseColumn.value && !isAmountColumn(column)),
 )
 
 /** 行号:按**展示序**编号 —— 表里从上往下第几行,与眼前看到的顺序一致。 */
@@ -310,7 +329,7 @@ const { editing, cellKey, commit, commitOnBlur, createOption, toggleCheck, focus
  */
 function editText(row: DataRow, column: DataColumn): string {
   const value = dt.cellValue(row, column)
-  if (column === incomeColumn.value || column === expenseColumn.value) {
+  if (column === incomeColumn.value || column === expenseColumn.value || isAmountColumn(column)) {
     return typeof value === "number" ? String(value) : ""
   }
   return dt.valueText(value, column)
@@ -767,12 +786,9 @@ function removeEntry(row: DataRow): void {
 
 // ---- 块设置 ----
 
-function setIncomeColumn(value: string): void {
-  updateBlockSettings(props.block.id, { incomeColumnId: value })
-}
-
-function setExpenseColumn(value: string): void {
-  updateBlockSettings(props.block.id, { expenseColumnId: value })
+/** 选「金额」列即切到单金额列口径:清掉旧双列映射,免得两套列 id 同时在块上打架。 */
+function setAmountColumn(value: string): void {
+  updateBlockSettings(props.block.id, { amountColumnId: value, incomeColumnId: "", expenseColumnId: "" })
 }
 
 function toggleBalance(checked: boolean): void {
@@ -995,22 +1011,13 @@ function removeView(): void {
           </Button>
         </DropdownMenuTrigger>
         <BlockMenu :width="15.5" align="end">
-          <MenuSection>收入列</MenuSection>
+          <MenuSection>金额</MenuSection>
           <MenuField>
             <MenuSelect
-              :model-value="props.block.incomeColumnId"
+              :model-value="props.block.amountColumnId ?? ''"
               empty-label="未设置"
               :options="columnOptions"
-              @update:model-value="(value: string) => setIncomeColumn(value)"
-            />
-          </MenuField>
-          <MenuSection>支出列</MenuSection>
-          <MenuField>
-            <MenuSelect
-              :model-value="props.block.expenseColumnId"
-              empty-label="未设置"
-              :options="columnOptions"
-              @update:model-value="(value: string) => setExpenseColumn(value)"
+              @update:model-value="(value: string) => setAmountColumn(value)"
             />
           </MenuField>
           <MenuSeparator />
@@ -1029,7 +1036,7 @@ function removeView(): void {
               @update:model-value="(value: string) => setSortColumn(value)"
             />
             <MenuSelect
-              class="w-[3.875rem]"
+              class="w-[3.875rem] shrink-0"
               :model-value="props.block.sortDirection"
               :options="DIRECTION_OPTIONS"
               :disabled="props.block.sortColumnId === ''"
@@ -1130,12 +1137,12 @@ function removeView(): void {
       </DropdownMenu>
     </template>
 
-    <!-- 未设收入 / 支出列:引导去设,表格照常渲染(不做金额格式化与合计)。 -->
+    <!-- 未设金额列:引导去设,表格照常渲染(不做金额格式化与合计)。 -->
     <p
       v-if="!hasMoney"
       :class="NOTICE_TEXT_TIGHT"
     >
-      账目尚未设置收入 / 支出列 —— 点右上角「设置」各挑一列(只设收入就是礼账的记法),
+      账目尚未设置金额列 —— 点右上角「设置」选择金额列(收支方向按表里的「类型」列判定),
       金额求和、余额与合计才会出现。
     </p>
 
@@ -1275,7 +1282,8 @@ function removeView(): void {
                     @click="editing = cellKey(row, column)"
                     @focus="editing = cellKey(row, column)"
                   >
-                    <template v-if="column === incomeColumn"><span class="text-ledger-income">{{ incomeText(row) }}</span></template>
+                    <template v-if="isAmountColumn(column)"><span :class="isIncomeAmountRow(row) ? 'text-ledger-income' : 'text-ledger-expense'">{{ amountCellText(row) }}</span></template>
+                    <template v-else-if="column === incomeColumn"><span class="text-ledger-income">{{ incomeText(row) }}</span></template>
                     <template v-else-if="column === expenseColumn"><span class="text-ledger-expense">{{ expenseText(row) }}</span></template>
                     <template v-else>{{ cellText(row, column) }}</template>
                   </button>
@@ -1328,7 +1336,8 @@ function removeView(): void {
               class="px-2.5 py-1.5"
               :class="isNumberish(column) && 'text-right tabular-nums'"
             >
-              <template v-if="column === incomeColumn"><span class="text-ledger-income">{{ formatIncome(totals.income) }}</span></template>
+              <template v-if="isAmountColumn(column)"><span class="tabular-nums">{{ formatAmount(totals.net) }}</span></template>
+              <template v-else-if="column === incomeColumn"><span class="text-ledger-income">{{ formatIncome(totals.income) }}</span></template>
               <template v-else-if="column === expenseColumn"><span class="text-ledger-expense">{{ formatExpense(totals.expense) }}</span></template>
               <template v-else-if="index === labelIndex">合计</template>
             </td>

@@ -655,6 +655,8 @@ function parseLedger(container: Element): LedgerBlock {
   const views = decodeLedgerViews(container.getAttribute("data-views"))
   const legacy = views.length > 0 ? [] : decodeLedgerFilters(container.getAttribute("data-filters"))
   const tabs = views.length > 0 ? views : legacy.length > 0 ? [createLedgerView(legacy)] : []
+  const amountColumnId = container.getAttribute("data-amount") ?? ""
+  if (amountColumnId !== "") block.amountColumnId = amountColumnId
   if (tabs.length > 0) block.views = tabs
   const viewId = container.getAttribute("data-view") ?? ""
   if (viewId !== "") block.viewId = viewId

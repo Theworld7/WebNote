@@ -296,6 +296,25 @@ const opened = await openSettings()
 check("设置菜单打得开", opened,
   `trigger 的 data-state=${settingsButton()?.getAttribute("data-state")}，菜单节点 ${menuRoot() === null ? "无" : "有"}`)
 
+// 排序行是「列下拉(flex-1) + 方向下拉(定宽 3.875rem = 62px)」：方向下拉若漏掉定宽变成 w-full，
+// flex 负剩余空间会把基准宽 0 的列下拉整个挤成 0px。
+const sortTitle = menuRoot() === null ? null : [...menuRoot().querySelectorAll("div")].find((el) => (el.textContent ?? "").trim() === "排序")
+const sortSelects = sortTitle?.nextElementSibling === null || sortTitle?.nextElementSibling === undefined
+  ? []
+  : [...sortTitle.nextElementSibling.querySelectorAll(".n-base-selection")].map((el) => el.getBoundingClientRect().width)
+const sortRowEl = sortTitle?.nextElementSibling ?? null
+check("排序行两个下拉都在，列下拉宽、方向下拉约 62px 不被挤没",
+  sortSelects.length === 2 && sortSelects[0] > 120 && Math.abs(sortSelects[1] - 62) <= 1.5,
+  JSON.stringify({ rowW: Math.round(sortRowEl?.getBoundingClientRect().width ?? -1), inner: sortSelects.map((w) => Math.round(w)) }))
+
+// 收入 / 支出两列映射已合并为一个「金额」下拉(收支方向由表里的类型列给出)。
+const menuDivTexts = menuRoot() === null ? [] : [...menuRoot().querySelectorAll("div")].map((el) => (el.textContent ?? "").trim())
+const amountTitle = menuRoot() === null ? null : [...menuRoot().querySelectorAll("div")].find((el) => (el.textContent ?? "").trim() === "金额")
+const amountSelects = amountTitle?.nextElementSibling?.querySelectorAll(".n-base-selection") ?? []
+check("设置菜单只有「金额」映射,不再单列收入列 / 支出列",
+  amountTitle !== null && amountSelects.length === 1 && !menuDivTexts.includes("收入列") && !menuDivTexts.includes("支出列"),
+  JSON.stringify(menuDivTexts.filter((t) => t.length < 12)))
+
 step("新建页签")
 check("没选中页签时菜单里没有页签名（全账没有条件可改）", nameInput() === null && filterSelects().length === 0)
 menuButton("新建页签")?.click()

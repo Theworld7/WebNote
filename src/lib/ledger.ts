@@ -74,8 +74,75 @@ function sumOf(rows: readonly DataRow[], column: DataColumn | null): number {
   return total
 }
 
-/** 一段行的合计。至少设置收入 / 支出列之一才有意义;都为空时 income / expense 恒 0。 */
-export function sumRows(rows: readonly DataRow[], income: DataColumn | null, expense: DataColumn | null): LedgerTotals {
+/**
+ * 单「金额」列模式:所有金额写在同一列里,收支方向由 `kind`(收支类型列)给出。
+ * 适配「类型 select(收入 / 支出) + 金额 number」的数据表 —— 那里没有独立的收入 / 支出两列。
+ */
+export interface LedgerAmountSource {
+  column: DataColumn
+  /** 判定收入 / 支出的列(自动识别含「收入 / 支出」选项或值的 select / 文本列);找不到时为 null,全按支出计。 */
+  kind: DataColumn | null
+}
+
+/** 一行在单金额列模式下的收支方向:类型显示文本为「收入」计收入,其余(含「支出」与空值)计支出。 */
+export function amountDirection(row: DataRow, kind: DataColumn | null): "income" | "expense" {
+  if (kind === null) return "expense"
+  return valueText(cellValue(row, kind), kind).trim() === "收入" ? "income" : "expense"
+}
+
+function kindScore(column: DataColumn, amount: DataColumn, rows: readonly DataRow[]): number {
+  if (column.id === amount.id || (column.type !== "select" && column.type !== "text")) return 0
+  const names = new Set(column.options.map((option) => option.name.trim()))
+  for (const row of rows) {
+    const text = valueText(cellValue(row, column), column).trim()
+    if (text !== "") names.add(text)
+  }
+  return (names.has("收入") ? 1 : 0) + (names.has("支出") ? 1 : 0)
+}
+
+/**
+ * 自动识别收支类型列:优先选同时见过「收入」与「支出」的列,其次只见过其中之一的列
+ * (例如目前全是支出的表,只要「类型」列选项里有「支出」就能认出)。列顺序靠前的优先。
+ */
+export function ledgerKindColumn(columns: readonly DataColumn[], amount: DataColumn, rows: readonly DataRow[]): DataColumn | null {
+  let best: DataColumn | null = null
+  let bestScore = 0
+  for (const column of columns) {
+    const score = kindScore(column, amount, rows)
+    if (score > bestScore) {
+      best = column
+      bestScore = score
+    }
+  }
+  return best
+}
+
+/** 块上的 `amountColumnId` → 单金额列口径;空串或列被删时返回 null,退回旧双列口径。 */
+export function resolveLedgerAmount(amountColumnId: string, columns: readonly DataColumn[], rows: readonly DataRow[]): LedgerAmountSource | null {
+  if (amountColumnId === "") return null
+  const column = columns.find((item) => item.id === amountColumnId) ?? null
+  if (column === null) return null
+  return { column, kind: ledgerKindColumn(columns, column, rows) }
+}
+
+/** 一段行的合计。单金额列模式(amount 非 null)优先;否则按收入 / 支出两列求和,都为空时恒 0。 */
+export function sumRows(
+  rows: readonly DataRow[],
+  income: DataColumn | null,
+  expense: DataColumn | null,
+  amount: LedgerAmountSource | null = null,
+): LedgerTotals {
+  if (amount !== null) {
+    let incomeTotal = 0
+    let expenseTotal = 0
+    for (const row of rows) {
+      const value = numberAt(row, amount.column)
+      if (value === null) continue
+      if (amountDirection(row, amount.kind) === "income") incomeTotal += value
+      else expenseTotal += value
+    }
+    return { income: incomeTotal, expense: expenseTotal, net: incomeTotal - expenseTotal }
+  }
   const incomeTotal = income === null ? 0 : sumOf(rows, income)
   const expenseTotal = expense === null ? 0 : sumOf(rows, expense)
   return { income: incomeTotal, expense: expenseTotal, net: incomeTotal - expenseTotal }
@@ -87,10 +154,21 @@ export function sumRows(rows: readonly DataRow[], income: DataColumn | null, exp
  * 分组只是展示顺序,不改变「这笔发生之后账户里剩多少」—— 所以余额永远按原始行序
  * 算,渲染时每行按 id 查自己的那份,分组节里读到的仍是全账口径的余额。
  */
-export function balanceMap(rows: readonly DataRow[], income: DataColumn | null, expense: DataColumn | null): Map<string, number> {
+export function balanceMap(
+  rows: readonly DataRow[],
+  income: DataColumn | null,
+  expense: DataColumn | null,
+  amount: LedgerAmountSource | null = null,
+): Map<string, number> {
   const map = new Map<string, number>()
   let running = 0
   for (const row of rows) {
+    if (amount !== null) {
+      const value = numberAt(row, amount.column)
+      if (value !== null) running += amountDirection(row, amount.kind) === "income" ? value : -value
+      map.set(row.id, running)
+      continue
+    }
     const incomeValue = numberAt(row, income)
     const expenseValue = numberAt(row, expense)
     if (incomeValue !== null) running += incomeValue
@@ -377,8 +455,9 @@ export function ledgerSections(
   income: DataColumn | null,
   expense: DataColumn | null,
   group: { mode: LedgerGroupMode; column: DataColumn | null; monthOrder?: LedgerSortDirection },
+  amount: LedgerAmountSource | null = null,
 ): LedgerSections {
-  const totals = sumRows(rows, income, expense)
+  const totals = sumRows(rows, income, expense, amount)
 
   if (group.mode === "none" || group.column === null) {
     return { sections: [{ key: "", title: "", rows, totals }], loose: null }
@@ -388,7 +467,7 @@ export function ledgerSections(
     key,
     title,
     rows: bucket,
-    totals: sumRows(bucket, income, expense),
+    totals: sumRows(bucket, income, expense, amount),
   })
 
   if (group.mode === "month") {
