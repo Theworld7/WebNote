@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import type { HeadingEntry } from "@/lib/headings"
 import { onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { DOM_ATTR, findEditable, focusEditable } from "@/lib/dom"
 import { cn } from "@/lib/utils"
 
 /**
  * 标题导航 —— 贴在笔记页右端的标题刻度。
  *
- * 静止时只有一列短横线（当前小节那条更长、近黑），hover 才展开成带标题文字的目录卡：
- * 鼠标扫过一小块窄条就能看到章节名，离开即收起，不占正文一像素。点击跳到对应标题。
+ * 始终只有一列短横线（当前小节那条更长、近黑），hover 某条刻度时用 Tooltip 浮出
+ * 该目标的标题文字（单行截断、最大宽度沿用原展开面板文字列的 13.75rem），离开即消失，
+ * 不再展开整张目录卡，也不占正文一像素。点击跳到对应标题。
  *
  * 数据与判定分两头：标题列表由调用方从块模型投影出来（`lib/headings`），这里只管
  * 「现在读到了哪一节」和「跳过去」。所以菜单不持有文档状态，也不写任何东西 ——
@@ -153,8 +155,8 @@ function jumpTo(id: string, event: MouseEvent) {
   jumpTimer = window.setTimeout(releaseJump, JUMP_MAX_MS)
   /**
    * 焦点不能留在菜单项上：菜单项是个 `<button>`，点完它一直是 `document.activeElement`，
-   * 于是 `focus-within` 把菜单卡在展开态（鼠标移开也不收），键盘（Tab / 方向键）也还
-   * 归菜单 —— 用户点完想接着读或改正文，得再点一下正文。
+   * 键盘（Tab / 方向键）也还归菜单，Tooltip 也会因焦点仍在按钮上而悬着不收 ——
+   * 用户点完想接着读或改正文，得再点一下正文。
    *
    * 交给目标标题：跳到哪一节，焦点就该在哪一节，落下去就能直接打字。
    * `preventScroll`：位移归上面的 `scrollTo` 管，别让 `focus()` 自带的那次滚到可见
@@ -168,7 +170,7 @@ function jumpTo(id: string, event: MouseEvent) {
   focusEditable(editable, "start", { preventScroll: true })
 }
 
-/** 目标块还没落进 DOM 时的兜底：至少别把焦点和展开态一起挂在菜单项上。 */
+/** 目标块还没落进 DOM 时的兜底：至少别把焦点挂在菜单项上。 */
 function releaseButton(event: MouseEvent) {
   if (event.currentTarget instanceof HTMLElement) event.currentTarget.blur()
 }
@@ -224,15 +226,11 @@ function tickClass(active: boolean): string {
 }
 
 /**
- * 标题文字。收起态靠 `max-w-0` 压掉宽度而不是 `hidden`：宽度是连续量，
- * 展开时才谈得上过渡；`hidden` 会直接切一刀。
- *
- * **但宽度这一跳不过渡**。悬停展开时整列十几行的 `max-width` 会在同一个 200ms 里
- * 一起变，每一帧都要重排这条悬浮卡；而工具栏那种高频交互正是不该放动效的地方。
- * 宽度一次性跳到位、只有 `opacity` 淡入，观感几乎没差，重排只剩末尾那一帧。
+ * 标题 Tooltip 的宽度与单行截断：`max-w-[13.75rem]` 就是原 hover 展开面板里
+ * 标题文字列（`max-w-[13.75rem]` = 220px）的上限。`block` 覆盖封装的 `inline-flex`，
+ * 让 `truncate` 直接作用在文本上（flex 容器对裸文本不做省略），箭头是 absolute 不占流。
  */
-const LABEL =
-  "max-w-0 overflow-hidden truncate text-12 leading-[1.35] whitespace-nowrap opacity-0 transition-opacity duration-150 group-hover/nav:max-w-[13.75rem] group-hover/nav:opacity-100 group-focus-within/nav:max-w-[13.75rem] group-focus-within/nav:opacity-100"
+const TOOLTIP_CLASS = "block max-w-[13.75rem] truncate"
 </script>
 
 <template>
@@ -244,27 +242,24 @@ const LABEL =
   >
     <ul class="flex flex-col items-end gap-0.5">
       <li v-for="item in items" :key="item.id" class="flex w-full justify-end">
-        <button
-          type="button"
-          :data-heading-id="item.id"
-          :data-active="item.id === activeId ? 'true' : 'false'"
-          :aria-current="item.id === activeId ? 'true' : undefined"
-          :title="item.text"
-          class="group/row flex w-full items-center justify-end gap-2.5 rounded-[6px] px-1 py-[0.3125rem] transition-colors hover:bg-muted"
-          @click="jumpTo(item.id, $event)"
-        >
-          <span
-            :class="
-              cn(
-                LABEL,
-                item.id === activeId ? 'font-medium text-foreground' : 'text-muted-foreground',
-              )
-            "
-          >
+        <!-- 按钮不带原生 title，避免浏览器提示与 Tooltip 双重弹出。 -->
+        <Tooltip>
+          <TooltipTrigger as-child>
+            <button
+              type="button"
+              :data-heading-id="item.id"
+              :data-active="item.id === activeId ? 'true' : 'false'"
+              :aria-current="item.id === activeId ? 'true' : undefined"
+              class="group/row flex w-full items-center justify-end rounded-[6px] px-1 py-[0.3125rem] transition-colors hover:bg-muted"
+              @click="jumpTo(item.id, $event)"
+            >
+              <span :class="tickClass(item.id === activeId)" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="left" :side-offset="8" :class="TOOLTIP_CLASS" data-heading-tooltip>
             {{ item.text }}
-          </span>
-          <span :class="tickClass(item.id === activeId)" />
-        </button>
+          </TooltipContent>
+        </Tooltip>
       </li>
     </ul>
   </nav>

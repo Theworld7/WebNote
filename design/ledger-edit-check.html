@@ -92,10 +92,30 @@ const NOTE2_HTML = blocksToHtml(
   (path) => (path === "清单.tbl" ? tableFromJson(TABLE2_JSON) : null),
 )
 
+/** 长文本夹具：名称格误粘一大段账单详情时，也不能把右侧金额列挤出首屏可视区。 */
+const LONG_NAME = "微信到账时间备注退款资金已到账查看详情下午".repeat(5)
+const TABLE3 = {
+  version: 1,
+  columns: [
+    { id: "c1", name: "名称", type: "text", options: [] },
+    { id: "c2", name: "金额", type: "number", options: [] },
+  ],
+  rows: [
+    { id: "n1", values: { c1: LONG_NAME, c2: 19.99 } },
+  ],
+}
+const TABLE3_JSON = JSON.stringify(TABLE3, null, 2) + "\n"
+const ledgerLongBlock = createLedgerBlock("长名.tbl", "", "", false, "none", "")
+ledgerLongBlock.amountColumnId = "c2"
+const NOTE3_HTML = blocksToHtml(
+  [ledgerLongBlock],
+  (path) => (path === "长名.tbl" ? tableFromJson(TABLE3_JSON) : null),
+)
+
 step("opfs")
 const opfs = await navigator.storage.getDirectory()
 const dir = await opfs.getDirectoryHandle("ledger-edit-probe", { create: true })
-for (const [name, text] of [["礼账.tbl", TABLE_JSON], ["账.html", NOTE_HTML], ["清单.tbl", TABLE2_JSON], ["清单.html", NOTE2_HTML]]) {
+for (const [name, text] of [["礼账.tbl", TABLE_JSON], ["账.html", NOTE_HTML], ["清单.tbl", TABLE2_JSON], ["清单.html", NOTE2_HTML], ["长名.tbl", TABLE3_JSON], ["长名.html", NOTE3_HTML]]) {
   const handle = await dir.getFileHandle(name, { create: true })
   const writable = await handle.createWritable()
   await writable.write(text)
@@ -462,6 +482,40 @@ if (rows0.length === 3) {
       addButton()?.focus()
       await settle()
       check("离开这一行后按金额归位", order() === "水电,房租", order())
+    }
+  }
+
+  // ---- 超长名称不挤走右侧金额列（真实账本里误粘 119 字账单详情曾把金额列推到 1300px 外） ----
+  step("long-name-width")
+  const thirdNote = (function find3(nodes) {
+    for (const node of nodes) {
+      if (node.kind === "note" && node.name === "长名.html") return node
+      const hit = node.children ? find3(node.children) : null
+      if (hit) return hit
+    }
+    return null
+  })(workspace.tree.value)
+  if (thirdNote !== null) {
+    workspace.openFile(thirdNote.id)
+    for (let i = 0; i < 60 && workspace.activePath.value !== thirdNote.id; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+    await settle()
+    const amountTd = document.querySelector('td[data-column-id="c2"]')
+    const tableWrap = amountTd?.closest(".overflow-x-auto")
+    if (amountTd instanceof HTMLElement && tableWrap instanceof HTMLElement) {
+      const tdRect = amountTd.getBoundingClientRect()
+      const wrapRect = tableWrap.getBoundingClientRect()
+      check("长名称格里的金额列仍在表格可视区内（没被推到横向滚动深处）",
+        tdRect.left < wrapRect.right && tdRect.width < wrapRect.width,
+        `金额格 left=${tdRect.left.toFixed(0)} 右缘=${tdRect.right.toFixed(0)} vs 容器右缘=${wrapRect.right.toFixed(0)}`)
+      const nameBtn = amountTd.previousElementSibling?.querySelector("button")
+      check("长名称格的按钮宽度被限在 18rem 内（不再按全文固有宽度撑列）",
+        nameBtn instanceof HTMLElement && nameBtn.getBoundingClientRect().width <= 288.5,
+        `名称按钮宽=${nameBtn?.getBoundingClientRect().width.toFixed(1)}`)
+      check("长名称行里的金额照常显示格式化数值", amountTd.textContent?.includes("19.99") === true, amountTd.textContent ?? "")
+    } else {
+      check("找到金额格与表格滚动容器", false)
     }
   }
 }

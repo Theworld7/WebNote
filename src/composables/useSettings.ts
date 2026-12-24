@@ -143,6 +143,48 @@ function readBaseFont(): BaseFont {
 }
 
 /**
+ * 正文三档间距：字间距（em 值）、行间距（倍率）、段落间距（px 上下外边距）。
+ *
+ * 与 `BaseFont` 同一判据：存档位数值本身（小数 / 整数都一眼能读懂），靠候选表收窄。
+ * 作用范围只限编辑器：默认档删掉 `<html data-…>` 属性，样式表里的覆盖规则只在
+ * 属性存在时命中，因此「没设过」与「选了标准」都不碰规范排版，导出文件也不跟随。
+ */
+export type LetterSpacing = -0.02 | 0 | 0.04 | 0.08
+export type LineHeight = 1.4 | 1.6 | 1.8 | 2
+export type ParagraphSpacing = 8 | 16 | 24 | 32
+
+const LETTER_SPACING_KEY = "webnote:letter-spacing"
+const LINE_HEIGHT_KEY = "webnote:line-height"
+const PARAGRAPH_SPACING_KEY = "webnote:paragraph-spacing"
+
+export const DEFAULT_LETTER_SPACING: LetterSpacing = 0
+export const DEFAULT_LINE_HEIGHT: LineHeight = 1.6
+export const DEFAULT_PARAGRAPH_SPACING: ParagraphSpacing = 16
+
+export const LETTER_SPACING_STEPS: readonly LetterSpacing[] = [-0.02, 0, 0.04, 0.08]
+export const LINE_HEIGHT_STEPS: readonly LineHeight[] = [1.4, 1.6, 1.8, 2]
+export const PARAGRAPH_SPACING_STEPS: readonly ParagraphSpacing[] = [8, 16, 24, 32]
+
+/** 数值候选表收窄：localStorage 与配置文件共用一个判据，认不出就退回默认。 */
+function readStep<T extends number>(key: string, steps: readonly T[], fallback: T): T {
+  const raw = window.localStorage.getItem(key)
+  const value = raw === null ? Number.NaN : Number(raw)
+  return steps.find((step) => step === value) ?? fallback
+}
+
+function readLetterSpacing(): LetterSpacing {
+  return readStep(LETTER_SPACING_KEY, LETTER_SPACING_STEPS, DEFAULT_LETTER_SPACING)
+}
+
+function readLineHeight(): LineHeight {
+  return readStep(LINE_HEIGHT_KEY, LINE_HEIGHT_STEPS, DEFAULT_LINE_HEIGHT)
+}
+
+function readParagraphSpacing(): ParagraphSpacing {
+  return readStep(PARAGRAPH_SPACING_KEY, PARAGRAPH_SPACING_STEPS, DEFAULT_PARAGRAPH_SPACING)
+}
+
+/**
  * 文件树是否整合数据表视图。
  *
  * 只是**看法的开关**：被笔记引用的 `.tbl` 从原位置收进引用它的笔记名下，笔记名隐去
@@ -311,6 +353,9 @@ interface PreferenceFile {
   menuGroupLayout?: MenuGroupLayout
   corners?: CornerStyle
   baseFont?: BaseFont
+  letterSpacing?: LetterSpacing
+  lineHeight?: LineHeight
+  paragraphSpacing?: ParagraphSpacing
   integrateTables?: boolean
   treeGuides?: boolean
   autoSave?: boolean
@@ -339,15 +384,18 @@ function parsePreferenceFile(text: string): PreferenceFile {
   // 门槛是整数下限，不是候选表：任何 ≥ 下限的整数都合法，坏值整项丢弃（保持内存现状）。
   const pickCount = (value: unknown): number | undefined =>
     typeof value === "number" && Number.isInteger(value) && value >= HEADING_NAV_MIN_FLOOR ? value : undefined
-  // 字号是数字候选表，`pick` 只收字符串，另写一条。
-  const pickBaseFont = (value: unknown): BaseFont | undefined =>
-    typeof value === "number" ? BASE_FONT_STEPS.find((step) => step === value) : undefined
+  // 数值档位（字号与三档间距）走候选表，`pick` 只收字符串，另写一条泛型。
+  const pickNumber = <T extends number>(steps: readonly T[], value: unknown): T | undefined =>
+    typeof value === "number" ? steps.find((step) => step === value) : undefined
   return {
     tableEffect: pick(TABLE_EFFECTS, source["tableEffect"]),
     contentWidth: pick(CONTENT_WIDTHS, source["contentWidth"]),
     menuGroupLayout: pick(MENU_GROUP_LAYOUTS, source["menuGroupLayout"]),
     corners: pick(CORNER_STYLES, source["corners"]),
-    baseFont: pickBaseFont(source["baseFont"]),
+    baseFont: pickNumber(BASE_FONT_STEPS, source["baseFont"]),
+    letterSpacing: pickNumber(LETTER_SPACING_STEPS, source["letterSpacing"]),
+    lineHeight: pickNumber(LINE_HEIGHT_STEPS, source["lineHeight"]),
+    paragraphSpacing: pickNumber(PARAGRAPH_SPACING_STEPS, source["paragraphSpacing"]),
     // 布尔偏好没有候选表可收窄，类型对得上才认。
     integrateTables: typeof source["integrateTables"] === "boolean" ? source["integrateTables"] : undefined,
     treeGuides: typeof source["treeGuides"] === "boolean" ? source["treeGuides"] : undefined,
@@ -384,6 +432,15 @@ interface Settings {
   /** 基础字号（px）。同上，只经 setter 写。 */
   baseFont: Ref<BaseFont>
   setBaseFont: (value: BaseFont) => void
+  /** 字间距档位（em 数值，0 = 默认）。只驱动编辑器，只经 setter 写。 */
+  letterSpacing: Ref<LetterSpacing>
+  setLetterSpacing: (value: LetterSpacing) => void
+  /** 行间距倍率档位（默认 1.6）。只驱动编辑器，只经 setter 写。 */
+  lineHeight: Ref<LineHeight>
+  setLineHeight: (value: LineHeight) => void
+  /** 段落间距档位（px，默认 16）。只驱动编辑器，只经 setter 写。 */
+  paragraphSpacing: Ref<ParagraphSpacing>
+  setParagraphSpacing: (value: ParagraphSpacing) => void
   /** 文件树是否把被引用的数据表收进笔记名下（整合数据表视图）。同上，只经 setter 写。 */
   integrateTables: Ref<boolean>
   setIntegrateTables: (value: boolean) => void
@@ -456,6 +513,30 @@ function createSettings(): Settings {
   function setBaseFont(value: BaseFont) {
     baseFont.value = value
     window.localStorage.setItem(BASE_FONT_KEY, String(value))
+    void persistToStore()
+  }
+
+  const letterSpacing = ref<LetterSpacing>(readLetterSpacing())
+
+  function setLetterSpacing(value: LetterSpacing) {
+    letterSpacing.value = value
+    window.localStorage.setItem(LETTER_SPACING_KEY, String(value))
+    void persistToStore()
+  }
+
+  const lineHeight = ref<LineHeight>(readLineHeight())
+
+  function setLineHeight(value: LineHeight) {
+    lineHeight.value = value
+    window.localStorage.setItem(LINE_HEIGHT_KEY, String(value))
+    void persistToStore()
+  }
+
+  const paragraphSpacing = ref<ParagraphSpacing>(readParagraphSpacing())
+
+  function setParagraphSpacing(value: ParagraphSpacing) {
+    paragraphSpacing.value = value
+    window.localStorage.setItem(PARAGRAPH_SPACING_KEY, String(value))
     void persistToStore()
   }
 
@@ -593,6 +674,33 @@ function createSettings(): Settings {
   watch(baseFont, applyBaseFont, { immediate: true })
 
   /**
+   * 三档间距偏好 → `<html data-…>`，具体数值写在 `style.css` 的属性选择器里。
+   *
+   * 走属性而不走内联 CSS 变量：档位只有三四档，在样式表里按档名列一次比维护一套
+   * 变量名省事（同 `data-corners` 的立场）；默认档删属性后规则整条不命中，不会
+   * 压过 Tailwind 的 `leading-[1.6]`、`my-4` 或页面级样式。映射值的一致性由
+   * `settings-check` 切档后量 computed 值钉住。
+   */
+  function applyLetterSpacing(value: LetterSpacing) {
+    if (value === DEFAULT_LETTER_SPACING) delete document.documentElement.dataset.letterSpacing
+    else document.documentElement.dataset.letterSpacing = String(value)
+  }
+
+  function applyLineHeight(value: LineHeight) {
+    if (value === DEFAULT_LINE_HEIGHT) delete document.documentElement.dataset.lineHeight
+    else document.documentElement.dataset.lineHeight = String(value)
+  }
+
+  function applyParagraphSpacing(value: ParagraphSpacing) {
+    if (value === DEFAULT_PARAGRAPH_SPACING) delete document.documentElement.dataset.paragraphSpacing
+    else document.documentElement.dataset.paragraphSpacing = String(value)
+  }
+
+  watch(letterSpacing, applyLetterSpacing, { immediate: true })
+  watch(lineHeight, applyLineHeight, { immediate: true })
+  watch(paragraphSpacing, applyParagraphSpacing, { immediate: true })
+
+  /**
    * 工作区侧的读写。`attachStore` 接上前是 null —— 那时偏好只走 localStorage，
    * 这是「没打开目录也想能设置」的退化路径，不是缺功能。
    */
@@ -607,6 +715,9 @@ function createSettings(): Settings {
       menuGroupLayout: menuGroupLayout.value,
       corners: corners.value,
       baseFont: baseFont.value,
+      letterSpacing: letterSpacing.value,
+      lineHeight: lineHeight.value,
+      paragraphSpacing: paragraphSpacing.value,
       integrateTables: integrateTables.value,
       treeGuides: treeGuides.value,
       autoSave: autoSave.value,
@@ -659,6 +770,21 @@ function createSettings(): Settings {
     if (prefs.baseFont !== undefined && prefs.baseFont !== baseFont.value) {
       baseFont.value = prefs.baseFont
       window.localStorage.setItem(BASE_FONT_KEY, String(prefs.baseFont))
+      changed = true
+    }
+    if (prefs.letterSpacing !== undefined && prefs.letterSpacing !== letterSpacing.value) {
+      letterSpacing.value = prefs.letterSpacing
+      window.localStorage.setItem(LETTER_SPACING_KEY, String(prefs.letterSpacing))
+      changed = true
+    }
+    if (prefs.lineHeight !== undefined && prefs.lineHeight !== lineHeight.value) {
+      lineHeight.value = prefs.lineHeight
+      window.localStorage.setItem(LINE_HEIGHT_KEY, String(prefs.lineHeight))
+      changed = true
+    }
+    if (prefs.paragraphSpacing !== undefined && prefs.paragraphSpacing !== paragraphSpacing.value) {
+      paragraphSpacing.value = prefs.paragraphSpacing
+      window.localStorage.setItem(PARAGRAPH_SPACING_KEY, String(prefs.paragraphSpacing))
       changed = true
     }
     if (prefs.integrateTables !== undefined && prefs.integrateTables !== integrateTables.value) {
@@ -749,6 +875,12 @@ function createSettings(): Settings {
     setCorners,
     baseFont,
     setBaseFont,
+    letterSpacing,
+    setLetterSpacing,
+    lineHeight,
+    setLineHeight,
+    paragraphSpacing,
+    setParagraphSpacing,
     integrateTables,
     setIntegrateTables,
     treeGuides,

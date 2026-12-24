@@ -707,6 +707,17 @@
 }
 
 /*
+ * 吸底代理滚动条：滑块用品牌蓝，与表格近黑文字拉开色相对比（原先用表格边框灰，浮在字上分不清哪是字哪是条）。
+ * 实色胶囊底 + 浮起阴影由模板上的 bg-popover / rounded-full / shadow-island 承担，此处只管滑块色。
+ */
+.table-sticky-scrollbar::-webkit-scrollbar-thumb {
+  background-color: var(--color-brand);
+}
+.table-sticky-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--color-brand) 85%, black);
+}
+
+/*
  * 标签条横向滚动：原生滚动条整个隐藏 —— 它哪怕压到 6px 也占布局高度，
  * 在标签条这种常驻窄条里没有「不挤内容」的摆法。滚动能力保留（滚轮 / 触控板 /
  * 程序化 scrollLeft 都照常），视觉指示由 EditorTabBar 自绘的悬浮进度条承担
@@ -1086,3 +1097,27 @@ html body {
     font-size: inherit;
     line-height: inherit;
 }
+
+/**
+ * 正文三档间距偏好（字间距 / 行间距 / 段落间距，useSettings 写 `<html data-…>`）。
+ *
+ * 只驱动编辑器，不进导出文件。刻意写成**未分层**规则：Tailwind 工具类在
+ * `@layer utilities` 里，未分层规则无需拼高特异性就能盖过 `leading-[1.6]` 与 `my-4`。
+ * 默认档会删掉对应 `data-*` 属性，规则整条不命中，规范排版与页面级样式都不受影响。
+ * 段落间距只认 `[data-paragraph-block]`（段落块的根节点）：上下 margin 同时改并保留
+ * `:first-child` / `:last-child` 归零，否则相邻 margin 折叠会让「紧凑」档被旧值顶住。
+ */
+html[data-letter-spacing="-0.02"] [contenteditable][data-block-type] { letter-spacing: -0.02em; }
+html[data-letter-spacing="0.04"] [contenteditable][data-block-type] { letter-spacing: 0.04em; }
+html[data-letter-spacing="0.08"] [contenteditable][data-block-type] { letter-spacing: 0.08em; }
+
+html[data-line-height="1.4"] [contenteditable][data-block-type] { line-height: 1.4; }
+html[data-line-height="1.8"] [contenteditable][data-block-type] { line-height: 1.8; }
+html[data-line-height="2"] [contenteditable][data-block-type] { line-height: 2; }
+
+html[data-paragraph-spacing="8"] [data-paragraph-block]:not(:first-child) { margin-top: 0.5rem; }
+html[data-paragraph-spacing="8"] [data-paragraph-block]:not(:last-child) { margin-bottom: 0.5rem; }
+html[data-paragraph-spacing="24"] [data-paragraph-block]:not(:first-child) { margin-top: 1.5rem; }
+html[data-paragraph-spacing="24"] [data-paragraph-block]:not(:last-child) { margin-bottom: 1.5rem; }
+html[data-paragraph-spacing="32"] [data-paragraph-block]:not(:first-child) { margin-top: 2rem; }
+html[data-paragraph-spacing="32"] [data-paragraph-block]:not(:last-child) { margin-bottom: 2rem; }

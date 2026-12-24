@@ -2,7 +2,7 @@
 import type { DataTableBlock } from "@/types/workspace"
 import type { DataColumn, DataColumnType, DataRow } from "@/types/data-table"
 import type { TableEffectClasses } from "@/lib/typography"
-import { computed } from "vue"
+import { computed, ref } from "vue"
 import { ExternalLinkIcon, PlusIcon, Trash2Icon } from "@lucide/vue"
 import { Button } from "@/components/ui/button"
 import {
@@ -14,6 +14,7 @@ import MenuIcon from "@/components/MenuIcon.vue"
 import TableRefNotice from "@/components/TableRefNotice.vue"
 import OptionCell from "@/components/OptionCell.vue"
 import { useSettings } from "@/composables/useSettings"
+import { useTableStickyScrollbar } from "@/composables/useTableStickyScrollbar"
 import { useTableEntry } from "@/composables/useTableEntry"
 import { useWorkspace } from "@/composables/useWorkspace"
 import { markImageBroken, usableImage } from "@/lib/broken-images"
@@ -49,6 +50,10 @@ const { tableEffect } = useSettings()
 
 /** 表格效果对引用块生效（它是笔记里的一张表），数据表**编辑视图**则不受它影响。 */
 const frame = computed<TableEffectClasses>(() => tableEffectClasses(tableEffect.value))
+
+const scrollerEl = ref<HTMLElement | null>(null)
+const barEl = ref<HTMLElement | null>(null)
+const { barWidth, hasOverflow } = useTableStickyScrollbar(scrollerEl, barEl)
 
 const { state, table, columns, rows, change } = useTableEntry(() => props.block.path)
 
@@ -191,15 +196,22 @@ const MARKER = "w-5.5 shrink-0 text-center font-mono text-12 text-muted-foregrou
   />
 
   <div v-else class="group/ref relative my-4">
-    <div :class="frame.container">
-      <table :class="[frame.table, 'text-13']">
-        <thead>
-          <tr>
-            <th
-              v-for="column in columns"
-              :key="column.id"
-              :class="[frame.cell, 'bg-muted/40 text-left']"
-            >
+    <div>
+      <div ref="scrollerEl" :class="[frame.container, 'tab-scrollbar']" :style="{ scrollbarWidth: 'none' }">
+        <table :class="[frame.table, 'text-13']">
+          <thead>
+            <tr>
+              <th
+                v-for="(column, colIndex) in columns"
+                :key="column.id"
+                :class="[
+                  frame.cell,
+                  'text-left',
+                  colIndex === 0
+                    ? 'sticky left-0 z-20 bg-muted shadow-[inset_-1px_0_0_var(--color-line)]'
+                    : 'bg-muted/40',
+                ]"
+              >
               <DropdownMenu>
                 <DropdownMenuTrigger as-child>
                   <button
@@ -246,9 +258,13 @@ const MARKER = "w-5.5 shrink-0 text-center font-mono text-12 text-muted-foregrou
                  它是可编辑的列名，右对齐会让光标贴右边缘，且主流的表格视图（Excel、
                  Airtable）也是「表头左、数字右」。 -->
             <td
-              v-for="column in columns"
+              v-for="(column, colIndex) in columns"
               :key="column.id"
-              :class="[frame.cell, dt.isNumberColumn(column) && 'text-right tabular-nums']"
+              :class="[
+                frame.cell,
+                dt.isNumberColumn(column) && 'text-right tabular-nums',
+                colIndex === 0 && 'sticky left-0 z-10 bg-card shadow-[inset_-1px_0_0_var(--color-line)]',
+              ]"
             >
               <!-- 勾选：一个真正的 checkbox，不走 contenteditable。 -->
               <input
@@ -302,7 +318,15 @@ const MARKER = "w-5.5 shrink-0 text-center font-mono text-12 text-muted-foregrou
             </td>
           </tr>
         </tbody>
-      </table>
+        </table>
+      </div>
+      <div
+        v-show="hasOverflow"
+        ref="barEl"
+        class="table-scrollbar table-sticky-scrollbar sticky bottom-1 z-20 h-3 overflow-x-auto rounded-full bg-popover shadow-island"
+      >
+        <div class="h-px" :style="{ width: `${barWidth}px` }"></div>
+      </div>
     </div>
 
     <!-- 浮岛：加行 / 加列 / 跳到数据表本身。与 `TableBlockView` 同一套观感。 -->

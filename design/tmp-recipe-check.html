@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>running</title>
+<style>
+  body { font: 13px/1.6 -apple-system, "PingFang SC", sans-serif; margin: 0; padding: 20px; }
+  pre { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<pre id="out">running…</pre>
+<script type="module">
+import { parseNote } from "../src/lib/html/parse.ts"
+import { blocksToHtml } from "../src/lib/html/serialize.ts"
+
+const src = await (await fetch("/design/tmp-recipe.txt")).text()
+
+// 正文可见文字（去掉标签与空白），用来查内容有没有在往返里丢掉
+function visibleText(html) {
+  const doc = new DOMParser().parseFromString(html, "text/html")
+  const body = doc.body
+  for (const el of body.querySelectorAll("style, script")) el.remove()
+  return body.textContent.replace(/\s+/g, "")
+}
+
+const parsed = parseNote(src)
+const html1 = blocksToHtml(parsed.blocks)
+const reparsed = parseNote(html1)
+const html2 = blocksToHtml(reparsed.blocks)
+
+const kinds = parsed.blocks.map((b) => {
+  if (b.type === "layout") return `layout[${b.mode},${b.columns ?? 2}]cells=${b.cells.length}`
+  if (b.type === "video") return `video(${b.src})`
+  if (b.type === "text" || b.type === "ul" || b.type === "ol" || b.type === "h1" || b.type === "h2" || b.type === "h3") {
+    return `${b.type}:${b.runs.map((r) => r.text).join("").slice(0, 18)}`
+  }
+  return b.type
+})
+
+const layoutCells = parsed.blocks
+  .filter((b) => b.type === "layout")
+  .map((b) => b.cells.map((cell) => cell.map((c) => c.type).join(",")).join(" | "))
+
+const orig = visibleText(src)
+const round = visibleText(html1)
+
+const report = {
+  blockCount: parsed.blocks.length,
+  kinds,
+  layoutCells,
+  styleCaptured: parsed.style.length > 0,
+  styleHasLayoutRules: parsed.style.includes(".note-layout"),
+  styleLength: parsed.style.length,
+  idempotent: html1 === html2,
+  textIdentical: orig === round,
+  origTextLen: orig.length,
+  roundTextLen: round.length,
+  origHead: orig.slice(0, 160),
+  roundHead: round.slice(0, 160),
+  roundTail: round.slice(-120),
+  reparseBlockCount: reparsed.blocks.length,
+}
+
+document.getElementById("out").textContent = JSON.stringify(report, null, 2)
+document.title = "DONE"
+</script>
+</body>
+</html>

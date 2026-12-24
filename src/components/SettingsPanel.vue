@@ -32,7 +32,15 @@ import {
   SheetDescription,
   SheetTitle,
 } from "@/components/ui/sheet"
-import { BASE_FONT_STEPS, CONTENT_WIDTH_PX, HEADING_NAV_MIN_FLOOR, useSettings } from "@/composables/useSettings"
+import {
+  BASE_FONT_STEPS,
+  CONTENT_WIDTH_PX,
+  HEADING_NAV_MIN_FLOOR,
+  LETTER_SPACING_STEPS,
+  LINE_HEIGHT_STEPS,
+  PARAGRAPH_SPACING_STEPS,
+  useSettings,
+} from "@/composables/useSettings"
 import { useToast } from "@/composables/useToast"
 import { useUpdateCheck } from "@/composables/useUpdateCheck"
 import { listSystemFonts } from "@/lib/fonts"
@@ -56,7 +64,7 @@ import { optionRowClass } from "@/components/settings/recipes"
  */
 const open = defineModel<boolean>("open", { required: true })
 
-const { tableEffect, setTableEffect, contentWidth, setContentWidth, menuGroupLayout, setMenuGroupLayout, corners, setCorners, baseFont, setBaseFont, integrateTables, setIntegrateTables, treeGuides, setTreeGuides, autoSave, setAutoSave, headingNav, setHeadingNav, headingNavMin, setHeadingNavMin, contentFont, setContentFont, codeFont, setCodeFont, theme, setTheme } = useSettings()
+const { tableEffect, setTableEffect, contentWidth, setContentWidth, menuGroupLayout, setMenuGroupLayout, corners, setCorners, baseFont, setBaseFont, letterSpacing, setLetterSpacing, lineHeight, setLineHeight, paragraphSpacing, setParagraphSpacing, integrateTables, setIntegrateTables, treeGuides, setTreeGuides, autoSave, setAutoSave, headingNav, setHeadingNav, headingNavMin, setHeadingNavMin, contentFont, setContentFont, codeFont, setCodeFont, theme, setTheme } = useSettings()
 
 /**
  * 本机字体列表。打开面板时才去取（桌面端要扫一遍系统字体），拿到之前选择框里
@@ -197,6 +205,22 @@ interface BaseFontOption {
 const BASE_FONT_OPTIONS: readonly BaseFontOption[] = BASE_FONT_STEPS.map((value) => ({
   value,
   label: value === 16 ? "标准" : value < 16 ? "小" : value === 18 ? "大" : "更大",
+}))
+
+/** 字间距四档：按钮大字写 em 数值，小字写松紧名，口径与基础字号一致。 */
+const LETTER_SPACING_OPTIONS = LETTER_SPACING_STEPS.map((value) => ({
+  value,
+  label: value === 0 ? "标准" : value < 0 ? "紧凑" : value === 0.04 ? "宽松" : "开阔",
+}))
+
+const LINE_HEIGHT_OPTIONS = LINE_HEIGHT_STEPS.map((value) => ({
+  value,
+  label: value === 1.6 ? "标准" : value < 1.6 ? "紧凑" : value === 1.8 ? "宽松" : "开阔",
+}))
+
+const PARAGRAPH_SPACING_OPTIONS = PARAGRAPH_SPACING_STEPS.map((value) => ({
+  value,
+  label: value === 16 ? "标准" : value < 16 ? "紧凑" : value === 24 ? "宽松" : "开阔",
 }))
 
 interface MenuGroupLayoutOption {
@@ -644,6 +668,63 @@ function sectionClass(isActive: boolean): string {
               >
                 <template #default="{ option }">
                   <span class="text-14 leading-[1.2] text-foreground">{{ option.value }}</span>
+                  <span class="text-11 leading-[1.3] text-muted-foreground">{{ option.label }}</span>
+                </template>
+              </ChoiceGroup>
+            </section>
+
+            <section class="flex flex-col gap-2">
+              <h3 class="text-13 font-medium text-foreground">字间距</h3>
+              <SheetDescription>调整正文的字与字之间的距离。导出文件不跟这一档走。</SheetDescription>
+
+              <ChoiceGroup
+                :model-value="letterSpacing"
+                :options="LETTER_SPACING_OPTIONS"
+                label="字间距"
+                :columns="4"
+                item-class="flex flex-col items-center gap-0.5 px-1 py-2"
+                @update:model-value="setLetterSpacing"
+              >
+                <template #default="{ option }">
+                  <span class="text-14 leading-[1.2] text-foreground">{{ option.value }}em</span>
+                  <span class="text-11 leading-[1.3] text-muted-foreground">{{ option.label }}</span>
+                </template>
+              </ChoiceGroup>
+            </section>
+
+            <section class="flex flex-col gap-2">
+              <h3 class="text-13 font-medium text-foreground">行间距</h3>
+              <SheetDescription>调整正文每行之间的行高倍率。导出文件不跟这一档走。</SheetDescription>
+
+              <ChoiceGroup
+                :model-value="lineHeight"
+                :options="LINE_HEIGHT_OPTIONS"
+                label="行间距"
+                :columns="4"
+                item-class="flex flex-col items-center gap-0.5 px-1 py-2"
+                @update:model-value="setLineHeight"
+              >
+                <template #default="{ option }">
+                  <span class="text-14 leading-[1.2] text-foreground">{{ option.value }}</span>
+                  <span class="text-11 leading-[1.3] text-muted-foreground">{{ option.label }}</span>
+                </template>
+              </ChoiceGroup>
+            </section>
+
+            <section class="flex flex-col gap-2">
+              <h3 class="text-13 font-medium text-foreground">段落间距</h3>
+              <SheetDescription>调整段落块之间的垂直距离，标题与卡片间距不变。导出文件不跟这一档走。</SheetDescription>
+
+              <ChoiceGroup
+                :model-value="paragraphSpacing"
+                :options="PARAGRAPH_SPACING_OPTIONS"
+                label="段落间距"
+                :columns="4"
+                item-class="flex flex-col items-center gap-0.5 px-1 py-2"
+                @update:model-value="setParagraphSpacing"
+              >
+                <template #default="{ option }">
+                  <span class="text-14 leading-[1.2] text-foreground">{{ option.value }}px</span>
                   <span class="text-11 leading-[1.3] text-muted-foreground">{{ option.label }}</span>
                 </template>
               </ChoiceGroup>

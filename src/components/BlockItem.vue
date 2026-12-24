@@ -467,9 +467,11 @@ const bodyClass = computed(() => {
 </script>
 
 <template>
+  <!-- data-paragraph-block：段落间距偏好的样式钩子，只挂段落根节点，区别于内层供页面样式用的 data-block-type。 -->
   <div
       class="group relative"
       :data-block-id="block.id"
+      :data-paragraph-block="block.type === 'text' ? '' : undefined"
       :class="[
         blockClass,
         // naive 的 :first-child / :last-child 归零：首块不额外下压、末块不留尾。

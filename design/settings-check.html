@@ -958,6 +958,106 @@ probe11.remove()
 probe12.remove()
 probeSm.remove()
 
+// ---------- 二点九、字间距 / 行间距 / 段落间距 ----------
+//
+// 验收不只看 localStorage：要证明「点按钮 → html 属性与偏好联动 → style.css 未分层覆盖规则
+// 真的改掉 computed 值，且切回标准档后属性撤掉、值回到规范形态」整条链路通了。
+// 探针按真实块的类名与钩子搭（leading-[1.6] / my-4 / first:mt-0 last:mb-0 / data-paragraph-block）。
+
+note("三档间距")
+
+function spacingOption(label, value) {
+  const group = panelRoot()?.querySelector(`[role="radiogroup"][aria-label="${label}"]`)
+  if (group == null) return undefined
+  return [...group.querySelectorAll('[role="radio"]')].find((el) => {
+    const text = el.querySelector("span")?.textContent?.trim()
+    return text?.replace(/(px|em)$/, "") === String(value)
+  })
+}
+
+function makeSpacingBlock(isParagraph) {
+  const row = document.createElement("div")
+  row.className = "my-4 first:mt-0 last:mb-0"
+  if (isParagraph) row.setAttribute("data-paragraph-block", "")
+  const body = document.createElement("div")
+  body.setAttribute("contenteditable", "true")
+  body.setAttribute("data-block-type", "text")
+  body.className = "text-sm leading-[1.6]"
+  body.textContent = "探针正文"
+  row.appendChild(body)
+  return { row, body }
+}
+
+const spacingWrap = document.createElement("div")
+const p1 = makeSpacingBlock(true)
+const p2 = makeSpacingBlock(true)
+spacingWrap.append(p1.row, p2.row)
+document.body.appendChild(spacingWrap)
+
+const spacingComputed = () => getComputedStyle(p2.body)
+const p2MarginTop = () => getComputedStyle(p2.row).marginTop
+
+async function clickSpacing(label, value) {
+  const option = spacingOption(label, value)
+  if (option !== undefined) option.click()
+  await nextTick()
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  await nextTick()
+}
+
+const lsGroup = spacingOption("字间距", 0)
+check("面板里有字间距、行间距、段落间距三组四档选项",
+  lsGroup !== undefined && spacingOption("行间距", 1.8) !== undefined && spacingOption("段落间距", 32) !== undefined)
+check("三档间距默认不往 html 写属性",
+  document.documentElement.dataset.letterSpacing === undefined &&
+  document.documentElement.dataset.lineHeight === undefined &&
+  document.documentElement.dataset.paragraphSpacing === undefined)
+check("默认排版：字距 normal、行高 22.4px（14 乘 1.6）、段距 16px",
+  spacingComputed().letterSpacing === "normal" &&
+  Math.abs(parseFloat(spacingComputed().lineHeight) - 22.4) < 0.05 &&
+  p2MarginTop() === "16px",
+  `字距=${spacingComputed().letterSpacing} 行高=${spacingComputed().lineHeight} 段距=${p2MarginTop()}`)
+
+await clickSpacing("字间距", 0.04)
+check("切字距 0.04 后 html 属性与落盘同步，computed 字距变成 0.56px（14 乘 0.04）",
+  document.documentElement.dataset.letterSpacing === "0.04" &&
+  window.localStorage.getItem("webnote:letter-spacing") === "0.04" &&
+  Math.abs(parseFloat(spacingComputed().letterSpacing) - 0.56) < 0.01,
+  `attr=${document.documentElement.dataset.letterSpacing} 字距=${spacingComputed().letterSpacing}`)
+
+await clickSpacing("字间距", 0)
+check("切回标准字距后 html 属性撤掉、字距回到 normal",
+  document.documentElement.dataset.letterSpacing === undefined && spacingComputed().letterSpacing === "normal",
+  spacingComputed().letterSpacing)
+
+await clickSpacing("行间距", 1.8)
+check("切行距 1.8 后 computed 行高变成 25.2px（14 乘 1.8）且已落盘",
+  document.documentElement.dataset.lineHeight === "1.8" &&
+  window.localStorage.getItem("webnote:line-height") === "1.8" &&
+  Math.abs(parseFloat(spacingComputed().lineHeight) - 25.2) < 0.05,
+  spacingComputed().lineHeight)
+
+await clickSpacing("行间距", 1.6)
+check("切回行距 1.6 后属性撤掉、行高回到 22.4px",
+  document.documentElement.dataset.lineHeight === undefined &&
+  Math.abs(parseFloat(spacingComputed().lineHeight) - 22.4) < 0.05,
+  spacingComputed().lineHeight)
+
+await clickSpacing("段落间距", 24)
+check("切段落间距 24 后段落块上下外边距变 24px、首块上外边距仍为 0",
+  getComputedStyle(p1.row).marginBottom === "24px" &&
+  p2MarginTop() === "24px" &&
+  getComputedStyle(p1.row).marginTop === "0px" &&
+  window.localStorage.getItem("webnote:paragraph-spacing") === "24",
+  `p1.mt=${getComputedStyle(p1.row).marginTop} p1.mb=${getComputedStyle(p1.row).marginBottom} p2.mt=${p2MarginTop()}`)
+
+await clickSpacing("段落间距", 16)
+check("切回段落间距 16 后属性撤掉、段距回到 16px",
+  document.documentElement.dataset.paragraphSpacing === undefined && p2MarginTop() === "16px",
+  p2MarginTop())
+
+spacingWrap.remove()
+
 // ---------- 九、文件树连线 ----------
 //
 // 验的是这条链路：面板上的开关 → 偏好 → `<html data-tree-guides>` → 样式表那句

@@ -19,6 +19,7 @@ import { useTableEntry } from "@/composables/useTableEntry"
 import { useCellEditing } from "@/composables/useCellEditing"
 import { useDateCellPanel } from "@/composables/useDateCellPanel"
 import { useToast } from "@/composables/useToast"
+import { useTableStickyScrollbar } from "@/composables/useTableStickyScrollbar"
 import { cn } from "@/lib/utils"
 import * as dt from "@/lib/data-table"
 import { amountDirection, balanceMap, createLedgerView, formatAmount, formatExpense, formatIncome, formatYuan, ledgerFilters, ledgerSections, ledgerSort, ledgerTabs, ledgerViewLabel, resolveLedgerAmount, sortRows, sumRows } from "@/lib/ledger"
@@ -161,6 +162,23 @@ const draftRowId = ref("")
 
 /** 这张表 —— 交焦点时在这一棵里找格子(同一张数据表可能被两个块同时引用,行 id 会重)。 */
 const tableEl = ref<HTMLTableElement | null>(null)
+
+/** 横向滚动时冻结行号列 + 第一数据列：第二列的 left 偏移取行号列实测宽度（行号位数会撑宽 w-7）。 */
+const scrollerEl = ref<HTMLElement | null>(null)
+const barEl = ref<HTMLElement | null>(null)
+const { barWidth, hasOverflow } = useTableStickyScrollbar(scrollerEl, barEl)
+const rowHeadEl = ref<HTMLTableCellElement | null>(null)
+const rownumWidth = ref(28)
+
+watch(rowHeadEl, (th, _prev, onCleanup) => {
+  if (th === null) return
+  rownumWidth.value = th.offsetWidth
+  const observer = new ResizeObserver(() => {
+    rownumWidth.value = th.offsetWidth
+  })
+  observer.observe(th)
+  onCleanup(() => observer.disconnect())
+}, { immediate: true })
 
 /** 草稿行。按 id 从当前表里取 —— 它可能刚被删掉,也可能还没写进去。 */
 const draftRow = computed<DataRow | null>(() => {
@@ -1181,26 +1199,39 @@ function removeView(): void {
       被容器宽钉死,内容再宽也只会溢出格子,w-max 才产生可滚动量;容器 pb-2 把细滚动条
       从圆角底边推开。
     -->
-    <div class="table-scrollbar overflow-x-auto rounded-lg border border-line pb-2">
-      <table ref="tableEl" class="w-max min-w-full whitespace-nowrap border-collapse text-12">
-        <thead>
-          <tr class="border-b border-line bg-muted/40 text-left text-muted-foreground">
-            <!-- 行号列(空表头):宽度定死,行号与悬停删除钮共用这一格。 -->
-            <th class="w-7 px-2 py-1.5 font-normal"></th>
-            <th v-for="column in columns" :key="column.id" class="px-2.5 py-1.5 font-normal">{{ column.name }}</th>
-            <th v-if="balances !== null" class="px-2.5 py-1.5 text-right font-normal">余额</th>
-          </tr>
-        </thead>
+    <div>
+      <div
+        ref="scrollerEl"
+        class="table-scrollbar tab-scrollbar overflow-x-auto rounded-lg border border-line"
+        :style="{ scrollbarWidth: 'none', '--rownum-w': `${rownumWidth}px` }"
+      >
+        <table ref="tableEl" class="w-max min-w-full whitespace-nowrap border-collapse text-12">
+          <thead>
+            <tr class="border-b border-line bg-muted/40 text-left text-muted-foreground">
+              <!-- 行号列(空表头):宽度定死,行号与悬停删除钮共用这一格。 -->
+              <th ref="rowHeadEl" class="sticky left-0 z-20 w-7 bg-muted px-2 py-1.5 font-normal"></th>
+              <th
+                v-for="(column, colIndex) in columns"
+                :key="column.id"
+                class="px-2.5 py-1.5 font-normal"
+                :class="colIndex === 0 && 'sticky left-[var(--rownum-w)] z-20 bg-muted shadow-[inset_-1px_0_0_var(--color-line)]'"
+              >{{ column.name }}</th>
+              <th v-if="balances !== null" class="px-2.5 py-1.5 text-right font-normal">余额</th>
+            </tr>
+          </thead>
         <tbody>
           <template v-for="section in allSections" :key="section.key">
             <!-- 节标题行:分组名 + 行内小计(平铺模式没有标题行)。 -->
             <tr v-if="section.title !== ''" class="border-b border-line bg-muted/20">
               <th :colspan="cellCount" class="px-2.5 py-1 text-left text-11 font-medium text-muted-foreground">
-                {{ section.title }}
-                <span v-if="section.totals.income !== 0 || section.totals.expense !== 0" class="ml-2.5 font-normal">
-                  收入 <span class="text-ledger-income">{{ formatYuan(section.totals.income) }}</span>
-                  · 支出 <span class="text-ledger-expense">{{ formatYuan(section.totals.expense) }}</span>
-                </span>
+                <!-- 整格 colspan 很宽,不适合钉格本身;钉里面的文字块,横向滚动时组名与小计留在表左缘。 -->
+                <div class="sticky left-2.5 z-10 w-max">
+                  {{ section.title }}
+                  <span v-if="section.totals.income !== 0 || section.totals.expense !== 0" class="ml-2.5 font-normal">
+                    收入 <span class="text-ledger-income">{{ formatYuan(section.totals.income) }}</span>
+                    · 支出 <span class="text-ledger-expense">{{ formatYuan(section.totals.expense) }}</span>
+                  </span>
+                </div>
               </th>
             </tr>
             <tr
@@ -1213,7 +1244,7 @@ function removeView(): void {
               @keydown="onRowKeydown(row, $event)"
             >
               <!-- 行号 / 删除同占一格(与数据表编辑页同一手法):悬停换成 ✕,列宽不变、行不跳。 -->
-              <th class="relative w-7 px-2 py-1 text-right align-top font-mono text-11 font-normal text-muted-foreground/60">
+              <th class="sticky left-0 z-10 w-7 bg-card px-2 py-1 text-right align-top font-mono text-11 font-normal text-muted-foreground/60">
                 <span class="group-hover/lrow:invisible">{{ rowNumbers.get(row.id) }}</span>
                 <button
                   type="button"
@@ -1225,11 +1256,14 @@ function removeView(): void {
                 </button>
               </th>
               <td
-                v-for="column in columns"
+                v-for="(column, colIndex) in columns"
                 :key="column.id"
                 :data-column-id="column.id"
                 class="px-2.5 py-1 align-top"
-                :class="isNumberish(column) && 'text-right tabular-nums'"
+                :class="[
+                  isNumberish(column) && 'text-right tabular-nums',
+                  colIndex === 0 && 'sticky left-[var(--rownum-w)] z-10 bg-card shadow-[inset_-1px_0_0_var(--color-line)]',
+                ]"
               >
                 <!-- 图片格不就地编辑:data URI 在表格里没处看,换图去数据表。 -->
                 <span v-if="column.type === 'image'" class="opacity-60">{{ cellText(row, column) }}</span>
@@ -1267,6 +1301,7 @@ function removeView(): void {
                   输入框定在按钮的框上(inset-0),顺带同一条对齐线 —— input 的 text-align 计算值
                   是 UA 的 start(不继承 td 的 right),不显式声明的话数字一进编辑态就跳到左边。
                 -->
+                <!-- 文本格按钮带 max-w 截断：nowrap 表格里一格误粘上百字账单详情会把名称列撑到上千 px，把右侧金额列挤出首屏。 -->
                 <span v-else class="relative block min-h-[1.125rem] w-full min-w-0">
                   <!--
                     平时是格值,点进去才编辑;空格按钮撑满格子,保证点哪都能进编辑态。
@@ -1277,7 +1312,7 @@ function removeView(): void {
                   <button
                     type="button"
                     class="block min-h-[1.125rem] w-full min-w-0 rounded px-0.5 hover:bg-muted/60"
-                    :class="[isNumberish(column) ? 'text-right' : 'cursor-text text-left', editing === cellKey(row, column) && 'invisible']"
+                    :class="[isNumberish(column) ? 'text-right' : 'max-w-[18rem] cursor-text truncate text-left', editing === cellKey(row, column) && 'invisible']"
                     @mousedown.prevent
                     @click="editing = cellKey(row, column)"
                     @focus="editing = cellKey(row, column)"
@@ -1329,12 +1364,15 @@ function removeView(): void {
         </tbody>
         <tfoot>
           <tr v-if="hasMoney" class="bg-muted/40 font-medium">
-            <td class="w-7"></td>
+            <td class="sticky left-0 z-10 w-7 bg-muted"></td>
             <td
               v-for="(column, index) in columns"
               :key="column.id"
               class="px-2.5 py-1.5"
-              :class="isNumberish(column) && 'text-right tabular-nums'"
+              :class="[
+                isNumberish(column) && 'text-right tabular-nums',
+                index === 0 && 'sticky left-[var(--rownum-w)] z-10 bg-muted shadow-[inset_-1px_0_0_var(--color-line)]',
+              ]"
             >
               <template v-if="isAmountColumn(column)"><span class="tabular-nums">{{ formatAmount(totals.net) }}</span></template>
               <template v-else-if="column === incomeColumn"><span class="text-ledger-income">{{ formatIncome(totals.income) }}</span></template>
@@ -1350,6 +1388,15 @@ function removeView(): void {
           </tr>
         </tfoot>
       </table>
+      </div>
+      <!-- 横向滚动条代理:表底超出视口时吸在笔记底部,表底回到视口内落回表尾。 -->
+      <div
+        v-show="hasOverflow"
+        ref="barEl"
+        class="table-scrollbar table-sticky-scrollbar sticky bottom-1 z-20 h-3 overflow-x-auto rounded-full bg-popover shadow-island"
+      >
+        <div class="h-px" :style="{ width: `${barWidth}px` }"></div>
+      </div>
     </div>
 
     <!-- 删除确认:删的是盘上数据表里的一行,没有撤销;表被多篇笔记共用时,

@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>砂锅豆腐</title>
+<style data-note-base>
+    :root { color-scheme: light dark; --fg: #1c1c1e; --muted: #6b7280; --line: #e4e4e7; --bg-soft: #f4f4f5; --accent-bg: #eef2ff; --accent-fg: #313d6b; --mark-bg: #fdf3b0; --link: #1d4fd8; --sub-ok-bg: #e8f5ec; --sub-ok-fg: #1c7a3e; --sub-warn-bg: #fdf2d0; --sub-warn-fg: #8a5a00; --sub-danger-bg: #fdeceb; --sub-danger-fg: #b42318; --ledger-in: #a32d2d; --ledger-ex: #3b6d11; --radius-table: 8px; }
+    @media (prefers-color-scheme: dark) {
+      :root { --fg: #e6e6e8; --muted: #9ca3af; --line: #33333a; --bg-soft: #1e1e22; --accent-bg: #232a45; --accent-fg: #c3ccff; --mark-bg: #4a4120; --link: #5e93ff; --sub-ok-bg: #183021; --sub-ok-fg: #79d795; --sub-warn-bg: #332a16; --sub-warn-fg: #e8bd64; --sub-danger-bg: #3b1d1c; --sub-danger-fg: #f09a94; --ledger-in: #d45b55; --ledger-ex: #5b8f39; }
+      [data-run-color="1"] { color: #82817e !important; }
+      [data-run-color="2"] { color: #aa755d !important; }
+      [data-run-color="3"] { color: #d9730d !important; }
+      [data-run-color="4"] { color: #cb912f !important; }
+      [data-run-color="5"] { color: #4f8e6b !important; }
+      [data-run-color="6"] { color: #3f89b4 !important; }
+      [data-run-color="7"] { color: #9b70bc !important; }
+      [data-run-color="8"] { color: #cd5795 !important; }
+      [data-run-color="9"] { color: #dc544e !important; }
+    }
+    body { max-width: 45rem; margin: 0 auto; padding: 3rem 1.5rem 6rem; background: Canvas; color: var(--fg);
+      font: 0.875rem/1.6 -apple-system, "SF Pro Text", "PingFang SC", "Microsoft YaHei", "Segoe UI", "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; }
+    h1, h2, h3, h4, h5, h6 { margin: 28px 0 20px; font-weight: 500; }
+    h1 { font-size: 1.875rem; }
+    h2 { font-size: 1.375rem; }
+    h3 { font-size: 1.125rem; }
+    h4 { font-size: 1rem; }
+    h5 { font-size: 1rem; }
+    h6 { font-size: 1rem; }
+    h4, h5, h6 { margin-bottom: 18px; }
+    /* h4~h6 字号相同（16px），层级只能交给字重与颜色 —— 字号这一支已经用完了。 */
+    h4, h5 { font-weight: 600; }
+    h5 { color: color-mix(in srgb, var(--fg) 75%, transparent); }
+    h6 { color: var(--muted); }
+    p { margin: 16px 0; }
+    ul, ol { margin: 16px 0; padding-left: 2em; }
+    li { margin: 0.25em 0 0; }
+    blockquote { margin: 12px 0; padding-left: 12px; border-left: 4px solid var(--line); }
+    aside { margin: 16px 0; padding: 0.8em 1.1em; background: var(--accent-bg); border-radius: 0.6em; color: var(--accent-fg); }
+    pre { margin: 16px 0; padding: 0.9em 1.1em; background: var(--bg-soft); border-radius: 0.6em; overflow-x: auto; }
+    code { font-family: ui-monospace, "SF Mono", "Cascadia Code", Consolas, Menlo, monospace; font-size: 0.9em; line-height: 1.4;
+      display: inline-block; padding: 0.05em 0.35em 0; border-radius: 2px; background: var(--bg-soft); }
+    pre code { font-size: 0.86em; display: inline; padding: 0; background: none; }
+    hr { height: 1px; margin: 12px 0; border: 0; background: var(--line); }
+    img { display: block; max-width: 100%; margin: 16px 0; border-radius: 0.6em; }
+    /* 视频块：满宽 + 16:9。两条形态（<video> / <iframe>）共用一套几何,
+       iframe 没有内在比例,不写 aspect-ratio 就只剩浏览器默认的 150px 高。 */
+    video.note-video, iframe.note-video { display: block; width: 100%; max-width: 100%;
+      margin: 16px 0; border: 0; border-radius: 0.6em; background: #000; }
+    iframe.note-video { aspect-ratio: 16 / 9; }
+    video.note-video { height: auto; }
+    table { width: 100%; margin: 16px 0; border-collapse: separate; border-spacing: 0;
+      border: 1px solid var(--line); border-radius: var(--radius-table); }
+    th, td { padding: 0.45em 0.7em; text-align: left; vertical-align: top;
+      border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    tr > *:last-child { border-right: 0; }
+    table > *:last-child > tr:last-child > * { border-bottom: 0; }
+    table > *:first-child > tr:first-child > *:first-child { border-top-left-radius: calc(var(--radius-table) - 1px); }
+    table > *:first-child > tr:first-child > *:last-child { border-top-right-radius: calc(var(--radius-table) - 1px); }
+    table > *:last-child > tr:last-child > *:first-child { border-bottom-left-radius: calc(var(--radius-table) - 1px); }
+    table > *:last-child > tr:last-child > *:last-child { border-bottom-right-radius: calc(var(--radius-table) - 1px); }
+    th { font-weight: 600; background: var(--bg-soft); }
+    .note-layout { margin: 16px 0; }
+    /* 轨道下限必须 minmax(0,1fr) 与应用内视图一致(LayoutBlockView/BookmarkBlockView
+       同款):裸 1fr 的下限是内容 min-content,nowrap 的统计卡列名等会撑破容器,
+       窄窗口下布局块不收缩、横向溢出 —— 观感上就是「不跟着响应式走」。 */
+    .note-layout[data-layout="grid"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .note-layout[data-layout="grid"][data-columns="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .note-layout[data-layout="grid"][data-columns="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .note-layout[data-layout="flex"] { display: flex; flex-wrap: wrap; gap: 12px; }
+    /* 格子口径与 LayoutBlockView 对齐:有内容的格子边框透明让位给内容(块自带
+       卡片/边框,再画一层就是双框),空格子保留边框当结构提示。 */
+    .note-layout > section { min-width: 0; border: 1px solid transparent; border-radius: 8px; }
+    .note-layout > section:empty { border-color: var(--line); min-height: 3rem; }
+    .note-layout[data-layout="flex"] > section { flex: 1 1 0; min-width: 8rem; }
+    .note-bookmark, .note-gallery, .note-kanban, .note-ledger, .note-subs, .note-playlist { margin: 16px 0; }
+    /* 订阅汇总条与 SubscriptionBlockView 对齐:一块平面白卡,内嵌分隔线分栏,
+       标签小字在上、数字大号在下。grid-auto-flow 横向排,指标增减不会换行。 */
+    .note-sub-summary { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+      margin-bottom: 12px; overflow: hidden; border: 1px solid var(--line); border-radius: 18px;
+      background: Canvas; }
+    .note-sub-stat { position: relative; padding: 14px 16px 15px; }
+    .note-sub-stat + .note-sub-stat::before { position: absolute; top: 14px; bottom: 14px; left: 0;
+      width: 1px; content: ""; background: var(--line); }
+    .note-sub-stat .k { display: block; margin-bottom: 3px; color: var(--muted);
+      font-size: 0.6875rem; letter-spacing: .04em; }
+    .note-sub-stat .n { font-size: 1.25rem; font-weight: 600; letter-spacing: -.03em;
+      font-variant-numeric: tabular-nums; }
+    .note-sub-stat .n small { margin-left: 4px; color: var(--muted); font-size: 0.6875rem;
+      font-weight: 500; letter-spacing: 0; }
+    /* 卡片宫格:自适应列,窄窗口下卡片跟着收缩而不是横向溢出。 */
+    .note-sub-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(248px, 1fr)); }
+    .note-sub-card { --sub-accent: var(--link); position: relative; isolation: isolate;
+      overflow: hidden; padding: 16px; border-radius: 16px;
+      border: 1px solid color-mix(in srgb, var(--sub-accent) 20%, var(--line));
+      background: radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--sub-accent) 15%, transparent), transparent 46%),
+        linear-gradient(145deg, color-mix(in srgb, var(--sub-accent) 5%, Canvas), Canvas 68%);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, .04); }
+    .note-sub-card::before { position: absolute; right: -58px; bottom: -86px; z-index: -1;
+      width: 190px; height: 190px; border-radius: 50%; content: "";
+      border: 1px solid color-mix(in srgb, var(--sub-accent) 14%, transparent);
+      box-shadow: 0 0 0 26px color-mix(in srgb, var(--sub-accent) 4%, transparent),
+        0 0 0 52px color-mix(in srgb, var(--sub-accent) 3%, transparent); pointer-events: none; }
+    .note-sub-cancelled { opacity: .72; filter: saturate(.45); }
+    .note-sub-head { display: flex; align-items: flex-start; gap: 10px; }
+    .note-sub-icon { flex: none; display: flex; align-items: center; justify-content: center;
+      width: 44px; height: 44px; border-radius: 13px; overflow: hidden;
+      border: 1px solid color-mix(in srgb, var(--sub-accent) 16%, transparent);
+      background: color-mix(in srgb, var(--sub-accent) 11%, Canvas);
+      font-size: 1rem; font-weight: 600; color: var(--sub-accent); }
+    .note-sub-icon img { display: block; width: 100%; height: 100%; margin: 0; border-radius: 0; object-fit: cover; }
+    .note-sub-title { min-width: 0; flex: 1; }
+    .note-sub-name { font-size: 0.875rem; font-weight: 600; line-height: 1.35;
+      overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .note-sub-caption { margin-top: 2px; font-size: 0.5625rem; font-weight: 600;
+      letter-spacing: .12em; line-height: 1.2; color: var(--muted); }
+    .note-sub-price { margin-top: 17px; font-size: 1.875rem; font-weight: 600; line-height: 1;
+      letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
+    .note-sub-cycle { margin-left: 5px; font-size: 0.6875rem; font-weight: 400;
+      letter-spacing: 0; color: var(--muted); }
+    .note-sub-state { flex: none; padding: 3px 8px; border-radius: 999px; background: var(--bg-soft);
+      font-size: 0.625rem; color: var(--muted); white-space: nowrap; }
+    .note-sub-card[data-state="active"] .note-sub-state { color: var(--sub-ok-fg); background: var(--sub-ok-bg); }
+    .note-sub-card[data-state="trial"] .note-sub-state { color: var(--accent-fg); background: var(--accent-bg); }
+    .note-sub-card[data-state="soon"] .note-sub-state { color: var(--sub-warn-fg); background: var(--sub-warn-bg); }
+    .note-sub-card[data-state="expired"] .note-sub-state { color: var(--sub-danger-fg); background: var(--sub-danger-bg); }
+    .note-sub-meta { display: grid; gap: 3px; margin-top: 15px; font-size: 0.6875rem; color: var(--muted); }
+    .note-sub-meta .r { display: flex; justify-content: space-between; gap: 10px; }
+    .note-sub-meta .v { font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--fg) 78%, transparent); }
+    .note-sub-foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 13px;
+      padding-top: 10px; border-top: 1px solid var(--line); font-size: 0.625rem; color: var(--muted); }
+    /* 歌单与 PlaylistBlockView 对齐:头部一行曲目数 / 总时长,下面是序号 + 封面 +
+       歌名 / 副标题 + 时长的行。行与行之间靠 1px 分隔线,不用卡片框 —— 一屏能多放几首。 */
+    .note-pl-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 6px;
+      padding: 0 4px; font-size: 0.75rem; color: var(--muted); }
+    .note-pl-head .n { font-weight: 600; font-size: 0.75rem; color: var(--fg); }
+    .note-pl-list { margin: 0; padding: 0; list-style: none; }
+    .note-pl-track { display: flex; align-items: center; gap: 10px; padding: 5px 4px;
+      border-bottom: 1px solid var(--line); }
+    .note-pl-track:last-child { border-bottom: 0; }
+    .note-pl-track .i { flex: none; width: 18px; text-align: right; font-size: 0.6875rem;
+      color: var(--muted); font-variant-numeric: tabular-nums; }
+    .note-pl-track .c { flex: none; width: 34px; height: 34px; overflow: hidden;
+      border-radius: 6px; background: var(--bg-soft); }
+    .note-pl-track .c img { display: block; width: 100%; height: 100%; margin: 0;
+      border-radius: 0; object-fit: cover; }
+    .note-pl-track .t { display: flex; min-width: 0; flex: 1; flex-direction: column; }
+    .note-pl-track .n { font-size: 0.8125rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .note-pl-track .s { font-size: 0.75rem; color: var(--muted); overflow: hidden;
+      white-space: nowrap; text-overflow: ellipsis; }
+    .note-pl-track .d { flex: none; font-size: 0.75rem; color: var(--muted);
+      font-variant-numeric: tabular-nums; }
+    /* 与 StatBlockView 应用内观感逐项对齐:满宽卡片、列名截断、合计下方还有
+       一行参与求和的行数(.c)—— 静态页与笔记里看到的不该是两张脸。
+       不能写 width:100%:静态页没有 border-box 预设,加上 padding/border 会
+       溢出轨道(grid/flex 子项默认 stretch,本来就撑满,写它纯属画蛇添足)。 */
+    .note-stat { display: flex; flex-direction: column; gap: 2px;
+      margin: 16px 0; padding: 12px 16px;
+      border: 1px solid var(--line); border-radius: 8px; background: var(--bg-soft); }
+    .note-stat .k { font-size: 0.6875rem; color: var(--muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .note-stat .v { font-size: 1.625rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .note-stat .c { font-size: 0.6875rem; color: var(--muted); opacity: 0.7; }
+    .note-ledger table { margin: 0; }
+    .note-ledger th, .note-ledger td { padding: 0.35em 0.7em; }
+    .note-ledger .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .note-ledger .in { color: var(--ledger-in); }
+    .note-ledger .ex { color: var(--ledger-ex); }
+    .note-ledger tr.note-ledger-group th { font-size: 0.75rem; font-weight: 500; color: var(--muted); }
+    .note-ledger tr.note-ledger-group th .s { margin-left: 10px; font-weight: 400; }
+    .note-ledger tfoot td { font-weight: 500; background: var(--bg-soft); }
+    .note-ledger tfoot .lbl, .note-ledger .lbl { color: var(--muted); font-weight: 400; }
+    .note-bookmark, .note-gallery { display: flex; flex-direction: column; gap: 12px; }
+    .note-sec-title { margin: 0; padding-bottom: 4px; font-size: 0.75rem; font-weight: 500; color: var(--muted); }
+    .note-gallery-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+    .note-gcard { margin: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: Canvas; }
+    .note-gcard img, .note-gposter { display: block; width: 100%; margin: 0; border-radius: 0; }
+    .note-gcard img { object-fit: cover; }
+    .note-gallery[data-fit="contain"] .note-gcard img { object-fit: contain; }
+    .note-gposter { background: var(--bg-soft); }
+    .note-gcard figcaption { padding: 4px 10px; }
+    .note-gfield { display: flex; align-items: center; gap: 8px; min-height: 24px; padding: 2px 0; }
+    .note-gfield .k, .note-kfield .k { flex: none; font-size: 0.6875rem; color: var(--muted); opacity: .7; white-space: nowrap; }
+    .note-gfield .v { min-width: 0; padding: 0 2px; font-size: 0.75rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .note-gstack { position: relative; padding-bottom: 12px; }
+    .note-gstack::before { content: ""; position: absolute; left: 8px; right: 8px; bottom: 4px; height: 8px;
+      border-radius: 0 0 8px 8px; background: rgba(128,128,128,.2); }
+    .note-gstack::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: 0; height: 4px;
+      border-radius: 0 0 8px 8px; background: rgba(128,128,128,.12); }
+    .note-gstack .note-gcard { position: relative; z-index: 1; }
+    .note-kanban { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 4px; }
+    .note-kcol { flex: none; width: 224px; padding: 8px; border-radius: 8px;
+      background: color-mix(in srgb, var(--bg-soft) 35%, transparent); }
+    .note-kcol header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; padding: 0 2px; }
+    .note-kcol header .t { font-size: 0.75rem; font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .note-kcol header .n { flex: none; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--bg-soft);
+      font-size: 0.6875rem; color: var(--muted); }
+    .note-kcard { margin: 0; padding: 6px 8px; border: 1px solid rgba(0,0,0,.05); border-radius: 6px;
+      box-shadow: 0 1px 2px rgba(0,0,0,.1); color: #1c1c1e; }
+    .note-kcard + .note-kcard { margin-top: 8px; }
+    .note-kfield { display: flex; flex-direction: column; min-height: 16px; padding: 2px 0; }
+    .note-kfield .k { font-size: 0.6875rem; line-height: 1.25; color: rgba(0,0,0,.5); }
+    .note-kfield .v { font-size: 0.75rem; line-height: 1.4; overflow-wrap: break-word; }
+    .note-kfield input[type="checkbox"] { width: 14px; height: 14px; margin: 0; accent-color: rgba(0,0,0,.7); }
+    .note-empty { color: var(--muted); opacity: .6; }
+    /* 密码本块:导出文件里只有一句说明(内容在加密的 .tbl 里,见 ADR-0052)。
+       这条样式只负责让它看着像一张卡 —— 不承担任何「藏」的责任:文件里本来就没有
+       明文可藏,可见文本是什么就是什么。 */
+    .note-vault { margin: 16px 0; padding: 10px 14px;
+      border: 1px dashed var(--line); border-radius: 8px; background: var(--bg-soft);
+      font-size: 0.75rem; color: var(--muted); }
+    .note-bookmark .note-bookmarks { margin: 0; padding: 0; list-style: none;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    .note-bookmark[data-columns="1"] .note-bookmarks { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+    .note-bookmark[data-columns="2"] .note-bookmarks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .note-bookmark[data-columns="3"] .note-bookmarks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .note-bookmark[data-columns="4"] .note-bookmarks { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .note-bookmark[data-columns="5"] .note-bookmarks { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .note-bookmark[data-columns="6"] .note-bookmarks { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .note-bookmarks li { margin: 0; }
+    /* 书签块的横向信息卡:左图标、右侧名称与域名。与编辑器 style.css 的 .note-bm-card
+       同一套几何,两边各用本侧的变量 —— 「编辑器里看着什么样,双击打开就是什么样」。 */
+    .note-bm-card { display: flex; align-items: center; gap: 10px; padding: 7px 12px;
+      min-height: 49px;
+      border: 1px solid var(--line); border-radius: 10px; background: Canvas;
+      color: var(--fg); text-decoration: none; line-height: 1.35; }
+    .note-bm-card::before { content: attr(data-icon); display: inline-flex; align-items: center;
+      justify-content: center; width: 32px; height: 32px; border-radius: 8px; flex: none;
+      background: var(--accent-bg); color: var(--accent-fg); font-weight: 600; font-size: 0.875rem; }
+    /* 图标盒不受上面那条 img 的上下外边距影响:书签卡里的图标是卡片的零件,不是一块
+       图片内容 —— 带 16px 上下外边距会把卡撑高一个图标位,宫格参差。 */
+    .note-bm-card img.note-bookmark-icon { display: block; margin: 0; width: 32px; height: 32px;
+      border-radius: 8px; object-fit: cover; flex: none; }
+    .note-bm-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+    .note-bm-name { font-size: 0.8125rem; line-height: 1.0625rem; font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .note-bm-domain { font-size: 0.6875rem; line-height: 0.875rem; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    mark { background-color: var(--mark-bg); color: inherit; }
+    /* 行内链接。与编辑器 style.css 的同名规则同一副样子:品牌蓝 + 细下划线,悬停收满。
+       下面那条卡片形态的规则把颜色和装饰都改回本体,两条不冲突(带属性的选择器高于裸
+       元素,不比书写顺序)。 */
+    a { color: var(--link); text-decoration: underline; text-decoration-thickness: 1px;
+      text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 2px; }
+    a:hover { text-decoration-color: currentColor; }
+    a[data-link-shape="card"] { display: inline-flex; flex-direction: column; align-items: center; gap: 6px;
+      width: 96px; margin: 2px 6px; padding: 12px 8px 10px; vertical-align: middle;
+      border: 1px solid var(--line); border-radius: 8px; background: var(--bg-soft);
+      color: var(--fg); text-decoration: none; text-align: center; word-break: break-all; line-height: 1.4; }
+    a[data-link-shape="card"]::before { content: attr(data-icon); display: inline-flex; align-items: center;
+      justify-content: center; width: 28px; height: 28px; border-radius: 6px; flex: none;
+      background: var(--accent-bg); color: var(--accent-fg); font-weight: 600; }
+    body > :first-child { margin-top: 0; } body > :last-child { margin-bottom: 0; }
+    @media (max-width: 640px) {
+      body { padding: 1.5rem 1rem 3rem; font-size: 1rem; }
+      h1 { font-size: 2.125rem; }
+      h2 { font-size: 1.5625rem; }
+      h3 { font-size: 1.3125rem; }
+      h4 { font-size: 1.125rem; }
+      h5 { font-size: 1.125rem; }
+      h6 { font-size: 1.125rem; }
+      /* 布局块：手机上多列等于每列几十像素，正文逐字竖排，直接落成一列。 */
+      .note-layout[data-layout="grid"],
+      .note-layout[data-layout="grid"][data-columns="3"],
+      .note-layout[data-layout="grid"][data-columns="4"] { grid-template-columns: minmax(0, 1fr); }
+      /* 书签宫格：用户选的 1 列不动，2~6 列统一收到两列 —— 再往上名称只剩省略号。 */
+      .note-bookmark[data-columns="2"] .note-bookmarks,
+      .note-bookmark[data-columns="3"] .note-bookmarks,
+      .note-bookmark[data-columns="4"] .note-bookmarks,
+      .note-bookmark[data-columns="5"] .note-bookmarks,
+      .note-bookmark[data-columns="6"] .note-bookmarks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      /* 订阅汇总条：横排四格各剩八十来像素，标签全被截断，改两行两列。
+         竖分隔线是 ::before 画的，左列那两个贴在外框上会成双划线，去掉。 */
+      .note-sub-summary { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .note-sub-stat:nth-child(odd)::before { display: none; }
+    }
+</style>
+<style data-note-style>
+/* 菜谱版式：布局格子做成软卡；格内标题压成小标签，值与列表各自收边。
+   颜色一律走系统色（Canvas / CanvasText）配 color-mix —— 应用里跟外观走，
+   导出的单文件里跟读者的系统走，两边都不用另写一套深浅色。 */
+.note-layout > section {
+  padding: 12px 14px;
+  border-color: color-mix(in srgb, CanvasText 12%, Canvas);
+  background: color-mix(in srgb, CanvasText 4%, Canvas);
+}
+.note-layout > section > :first-child { margin-top: 0; }
+.note-layout > section > :last-child { margin-bottom: 0; }
+.note-layout > section h3,
+.note-layout > section [data-block-type="h3"] {
+  margin: 0 0 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: color-mix(in srgb, CanvasText 62%, Canvas);
+}
+.note-layout > section p,
+.note-layout > section [data-block-type="text"] { margin: 0; }
+.note-layout > section ul { margin: 0; }
+</style>
+</head>
+<body>
+<iframe class="note-video" src="https://player.bilibili.com/player.html?bvid=BV1RXaD6DELQ&amp;page=1&amp;autoplay=0" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>
+<p>视频：《砂锅豆腐，简单到会烧水就能做！汤底配方巨简单！豆腐超嫩汤巨鲜》 · 老东北美食 · 6 分 03 秒 · <a href="https://www.bilibili.com/video/BV1RXaD6DELQ/">B 站原片</a></p>
+<h1>砂锅豆腐</h1>
+<p><strong>一句话：</strong>干虾仁 + 开水就是全部汤底，不用高汤；豆腐下锅盖盖煮 6 分钟，豆腐嫩、汤巨鲜。</p>
+<div class="note-layout" data-layout="grid" data-columns="3">
+  <section>
+    <h3>时间</h3>
+    <p>约 15 分钟</p>
+  </section>
+  <section>
+    <h3>难度</h3>
+    <p>简单，会烧水就行</p>
+  </section>
+  <section>
+    <h3>火候</h3>
+    <p>3 分钟吊汤 + 6 分钟煮豆腐</p>
+  </section>
+</div>
+<h2>备料</h2>
+<div class="note-layout" data-layout="grid">
+  <section>
+    <h3>汤底</h3>
+    <ul>
+      <li>干虾仁（提鲜）</li>
+      <li>盐、胡椒粉</li>
+      <li>姜（切片）、葱段</li>
+      <li>开水</li>
+    </ul>
+  </section>
+  <section>
+    <h3>主料与收尾</h3>
+    <ul>
+      <li>豆腐（切小方块）</li>
+      <li>葱花、香菜碎</li>
+      <li>味精</li>
+      <li>紫菜（没有可不放）</li>
+      <li>香油（一滴）</li>
+    </ul>
+  </section>
+</div>
+<h2>烹制</h2>
+<h3>1 · 吊汤底（3 分钟）</h3>
+<ol>
+  <li>干虾仁、盐、胡椒粉、姜、葱段下锅，倒入开水，没过料。</li>
+  <li>盖盖开锅，煮 3 分钟，让干虾仁出味。</li>
+  <li>这 3 分钟里把豆腐切成小方块，葱花、香菜碎备好。</li>
+</ol>
+<h3>2 · 下豆腐煮 6 分钟</h3>
+<ol>
+  <li>开锅 3 分钟后，下豆腐块。</li>
+  <li>盖盖再煮 6 分钟，中途别开盖 —— 豆腐才嫩得透。</li>
+</ol>
+<h3>3 · 点味出锅</h3>
+<ol>
+  <li>加味精、葱花、香菜碎、紫菜（没有可不放）。</li>
+  <li>滴一滴香油，上桌。</li>
+</ol>
+<aside><strong>关键三处：</strong>鲜味全靠干虾仁，不用高汤；火候是「3 分钟吊汤 + 6 分钟煮豆腐」，全程盖盖；香油只一滴，多了压住虾鲜，紫菜没有可以不放。</aside>
+</body>
+</html>

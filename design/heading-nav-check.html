@@ -60,6 +60,7 @@ const PARA = "这一段是垫在标题之间的正文，用来把页面撑长，
 function section(tag, text) {
   return `<${tag}>${text}</${tag}>` + `<p>${PARA}</p>`.repeat(3)
 }
+const LONG_HEADING = "第七章附录取长标题用来验证Tooltip单行截断超出省略效果到底够不够长".repeat(2)
 const NOTE_HTML =
   section("h1", "第一章 总览") +
   section("h2", "1.1 目标") +
@@ -67,7 +68,7 @@ const NOTE_HTML =
   section("h4", "1.1.1.1 边界") +
   section("h5", "更细的一层") +
   section("h6", "最细的一层") +
-  section("h2", "1.2 结论") +
+  section("h2", LONG_HEADING) +
   section("h1", "第二章 附录")
 const HEADING_COUNT = 8
 
@@ -147,17 +148,10 @@ check("标题数够门槛，菜单出现了", nav() !== null, `标题块数=${do
 const tickCount = ticks().length
 check("刻度条数 == 文档标题块数（h1~h6 全收）", tickCount === docHeadings, `刻度=${tickCount}，标题块=${docHeadings}`)
 
-// 收起态：标题文字在 DOM 里但在宽度上被压掉，opacity 也归零 —— hover 只是把它放出来。
-const firstLabel = ticks()[0]?.querySelector("span") ?? null
+// 刻度按钮里只渲染刻度本身，不再藏一段靠宽度压掉的文字（标题文字改由 Tooltip 浮出）。
 check(
-  "收起态标题文字宽度为 0（只剩刻度）",
-  firstLabel !== null && firstLabel.getBoundingClientRect().width < 1,
-  firstLabel === null ? "（没刻度）" : String(firstLabel.getBoundingClientRect().width),
-)
-check(
-  "收起态标题文字透明",
-  firstLabel !== null && getComputedStyle(firstLabel).opacity === "0",
-  firstLabel === null ? "（没刻度）" : getComputedStyle(firstLabel).opacity,
+  "按钮里只渲染刻度（无常驻标题文字节点，也不带原生 title 属性）",
+  ticks().every((btn) => btn.textContent?.trim() === "" && btn.getAttribute("title") === null),
 )
 
 // 贴右端：导航右缘离滚动容器右缘不超过 24px（正文列的右留白让开收起态刻度，正文不会贴边）。
@@ -186,12 +180,9 @@ function contentRight() {
 function navLeft() {
   return nav()?.getBoundingClientRect().left ?? Number.NaN
 }
-/**
- * 收起态导航的宽度：right-3(12) + px-1.5 两条边(12) + px-1 两条边(8) + gap-2.5(10) + w-5(20) = 62。
- * `gap-2.5` 也算 —— 标题文字虽然被 `max-w-0` 压成 0 宽，那截行内间隙照旧占着。
- */
+/** 收起态导航宽度的下限口径（刻度卡实测更窄，占位余量只会更宽，不会压正文）。 */
 const NAV_COLLAPSED = 62
-/** 正文与刻度之间至少要留出的呼吸：贴着字的话，鼠标挪到行尾就撞上那张会展开的卡。 */
+/** 正文与刻度之间至少要留出的呼吸：贴着字的话，鼠标挪到行尾就容易误触刻度。 */
 const NAV_CLEARANCE = 12
 
 /**
@@ -207,7 +198,7 @@ check(
 /** 内容右缘到刻度左缘的空档：不是「不重叠」就够，要留得出可见的一截，鼠标才够不到卡。 */
 const gap = () => navLeft() - contentRight()
 check(
-  "正文与刻度之间留着空档（鼠标挪到行尾不会撞上会展开的卡）",
+  "正文与刻度之间留着空档（鼠标挪到行尾不容易误触刻度）",
   gap() >= NAV_CLEARANCE,
   `空档 ${gap().toFixed(1)}px`,
 )
@@ -232,6 +223,57 @@ check(
 if (appEl !== null) appEl.style.width = ""
 await wait(60)
 await nextTick()
+
+// ---------- 一点五五、hover 用 Tooltip 展示目标标题（不展开目录卡） ----------
+
+step("hover tooltip")
+const findTip = () => document.querySelector("[data-heading-tooltip]")
+
+async function hoverTick(button) {
+  button?.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" }))
+  await wait(900)
+}
+
+async function leaveTick() {
+  // 可悬停 Tooltip 的离开宽限态（useGraceArea）靠 elementsFromPoint 命中连续指针轨迹，
+  // 合成离散坐标不会触发退出回调；关闭链路改用 Escape（DismissableLayer 标准路径）验证。
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+  await wait(400)
+}
+
+const shortBtn = ticks()[0]
+const navWidthBeforeHover = nav()?.getBoundingClientRect().width ?? 0
+await hoverTick(shortBtn)
+const shortTip = findTip()
+const navWidthDuringHover = nav()?.getBoundingClientRect().width ?? 0
+check("hover 刻度后 Tooltip 浮出且内容正是这条刻度的标题",
+  shortTip !== null && shortTip.textContent?.includes("第一章 总览") === true,
+  shortTip?.textContent ?? "（没找到 tooltip）")
+check("hover 时刻度卡本身不再展开成目录面板",
+  navWidthBeforeHover > 0 && Math.abs(navWidthDuringHover - navWidthBeforeHover) < 1 && navWidthDuringHover < 60,
+  `${navWidthBeforeHover} → ${navWidthDuringHover}`)
+if (shortTip !== null) {
+  const cs = getComputedStyle(shortTip)
+  check("Tooltip 最大宽度 220px（13.75rem，与原面板文字上限一致）",
+    cs.maxWidth === "220px", cs.maxWidth)
+  check("Tooltip 单行且超出省略（nowrap + ellipsis + overflow hidden）",
+    cs.whiteSpace === "nowrap" && cs.textOverflow === "ellipsis" && cs.overflowX === "hidden" &&
+    shortTip.getBoundingClientRect().height < 40,
+    `whiteSpace=${cs.whiteSpace} textOverflow=${cs.textOverflow} h=${shortTip.getBoundingClientRect().height}`)
+}
+await leaveTick(shortBtn)
+check("鼠标离开后 Tooltip 关闭",
+  findTip() === null || getComputedStyle(findTip()).opacity === "0" || findTip()?.getAttribute("data-state") === "closed",
+  findTip()?.getAttribute("data-state") ?? "（已移除）")
+
+const longBtn = ticks()[6]
+await hoverTick(longBtn)
+const longTip = findTip()
+check("超长标题的 Tooltip 文本完整但渲染层被截断（scrollWidth > clientWidth）",
+  longTip !== null && longTip.textContent?.includes(LONG_HEADING) === true &&
+  longTip.scrollWidth > longTip.clientWidth,
+  longTip === null ? "（没弹出）" : `scroll=${longTip.scrollWidth} client=${longTip.clientWidth}`)
+await leaveTick(longBtn)
 
 // ---------- 一点六、滚动条走项目里那条细条 ----------
 //
@@ -346,7 +388,7 @@ await wait(60)
 
 step("焦点")
 const targetEditable = document.querySelector(`[data-editable="${targetId}"]`)
-check("点击后焦点离开菜单项（不再靠 focus-within 卡住展开态）", document.activeElement !== target,
+check("点击后焦点离开菜单项（Tooltip 随焦点移交关闭，不悬着不收）", document.activeElement !== target,
   document.activeElement?.tagName ?? "（无）")
 check("点击后焦点落在目标标题块上", targetEditable !== null && document.activeElement === targetEditable,
   document.activeElement?.getAttribute("data-editable") ?? "（焦点不在可编辑体上）")
