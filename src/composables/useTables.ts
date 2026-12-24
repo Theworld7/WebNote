@@ -1,5 +1,6 @@
 import type { InjectionKey, Ref } from "vue"
 import type { DataColumnType, DataRow, DataTable } from "@/types/data-table"
+import type { TableFileFormat } from "@/lib/data-table"
 import type { FsRoot, WorkspaceFs } from "@/lib/fs"
 import type { VaultEnvelope, VaultKey } from "@/lib/vault"
 import { inject, provide, ref } from "vue"
@@ -54,6 +55,8 @@ export interface TableEntry {
   vault: Ref<boolean>
   /** 盘上那份信封。解锁要用它取盐。 */
   envelope: Ref<VaultEnvelope | null>
+  /** 非密码本表的落盘格式：简表读入后 `flush` 仍写回简表，鸿蒙端才继续读得回。 */
+  format: Ref<TableFileFormat>
 }
 
 function createTables(driver: Ref<WorkspaceFs | null>, root: Ref<FsRoot | null>) {
@@ -89,6 +92,7 @@ function createTables(driver: Ref<WorkspaceFs | null>, root: Ref<FsRoot | null>)
       dirty: ref(false),
       vault: ref(false),
       envelope: ref<VaultEnvelope | null>(null),
+      format: ref<TableFileFormat>("native"),
     }
     registry.set(path, entry)
     revision.value += 1
@@ -130,9 +134,11 @@ function createTables(driver: Ref<WorkspaceFs | null>, root: Ref<FsRoot | null>)
         entry.message.value = ""
         return
       }
+      const loaded = dt.parseTableFile(text)
       entry.vault.value = false
       entry.envelope.value = null
-      entry.table.value = dt.tableFromJson(text)
+      entry.table.value = loaded.table
+      entry.format.value = loaded.format
       entry.state.value = "loaded"
       entry.message.value = ""
     } catch (error) {
@@ -257,7 +263,7 @@ function createTables(driver: Ref<WorkspaceFs | null>, root: Ref<FsRoot | null>)
         entry.envelope.value = envelope
         await fsDriver.writeNote(current, path, vaultText(envelope))
       } else {
-        await fsDriver.writeNote(current, path, dt.tableToJson(table))
+        await fsDriver.writeNote(current, path, entry.format.value === "array" ? dt.tableToArrayJson(table) : dt.tableToJson(table))
       }
       entry.dirty.value = false
       return null
@@ -289,6 +295,7 @@ function createTables(driver: Ref<WorkspaceFs | null>, root: Ref<FsRoot | null>)
       // 盘上建好了就把内存里那份填上，免得紧接着的读又跑一趟。
       const entry = entryOf(path)
       entry.table.value = initial
+      entry.format.value = "native"
       entry.state.value = "loaded"
       entry.message.value = ""
       return true
@@ -308,6 +315,7 @@ function createTables(driver: Ref<WorkspaceFs | null>, root: Ref<FsRoot | null>)
   function adopt(path: string, table: DataTable): void {
     const entry = entryOf(path)
     entry.table.value = table
+    entry.format.value = "native"
     entry.state.value = "loaded"
     entry.message.value = ""
   }

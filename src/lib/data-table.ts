@@ -643,18 +643,38 @@ export function tableToJson(table: DataTable): string {
   return `${JSON.stringify(payload, null, 2)}\n`
 }
 
+/** `.tbl` 落盘格式：原生对象格式，或鸿蒙端等外部工具写出的简表（列名数组 + 二维数组）。 */
+export type TableFileFormat = "native" | "array"
+
 /**
- * `.tbl` 文件文本 → 表。
+ * `.tbl` 文件文本 → 内存表。只关心数据、不关心落盘格式的调用方用这个。
+ */
+export function tableFromJson(source: string): DataTable {
+  return parseTableFile(source).table
+}
+
+/**
+ * 读 `.tbl` 并同时报出它的落盘格式 —— 注册表据此决定 `flush` 写回哪种格式。
  *
  * 宽容解析：字段缺失按默认值补，认不出的列类型退回 `text`，行里对不上列的键直接丢掉。
- * 一份人手改坏的 `.tbl` 不该让编辑器打不开 —— 能救回的列与行都留着，救不回的降级，
- * 只有**整个文件不是 JSON**、或 **version 超出已知范围**才抛错。
+ * 只有**整个文件不是 JSON**、或原生格式的 **version 缺失 / 超出已知范围**才抛错。
+ *
+ * 外部简表格式（如鸿蒙端）按形状识别：`columns` 为非空列名数组（`rows` 为二维数组）。
+ * 内存里统一转成标准 `DataTable` 供所有视图与引用块消费；落盘格式由 `format` 记住，
+ * 简表仍写回简表（鸿蒙端继续可读），原生格式仍写回原生格式。
  *
  * 与 `parse.ts` 的宽松解析同一个立场：接受编辑器从未写过的输入。
  */
-export function tableFromJson(source: string): DataTable {
+export function parseTableFile(source: string): { table: DataTable; format: TableFileFormat } {
   const parsed: unknown = JSON.parse(source)
   if (typeof parsed !== "object" || parsed === null) throw new Error("数据表文件不是一个对象")
+
+  const rawColumns = Reflect.get(parsed, "columns")
+  if (!Array.isArray(rawColumns)) throw new Error("数据表文件缺少 columns")
+
+  if (rawColumns.length > 0 && rawColumns.every((raw): raw is string => typeof raw === "string")) {
+    return { table: tableFromArrayJson(rawColumns, Reflect.get(parsed, "rows")), format: "array" }
+  }
 
   const version = Reflect.get(parsed, "version")
   if (typeof version !== "number" || !Number.isInteger(version) || version < 1) {
@@ -663,9 +683,6 @@ export function tableFromJson(source: string): DataTable {
   if (version > DATA_TABLE_VERSION) {
     throw new Error(`数据表版本 ${version} 比这个编辑器支持的 ${DATA_TABLE_VERSION} 更新`)
   }
-
-  const rawColumns = Reflect.get(parsed, "columns")
-  if (!Array.isArray(rawColumns)) throw new Error("数据表文件缺少 columns")
 
   const columns: DataColumn[] = []
   for (const raw of rawColumns) {
@@ -713,6 +730,138 @@ export function tableFromJson(source: string): DataTable {
       rows.push({ id, values })
     }
   }
+
+  return { table: { version: DATA_TABLE_VERSION, columns, rows }, format: "native" }
+}
+
+/**
+ * 简表写出：仍是 `{columns: string[], rows: string[][]}`，不带 `version`。
+ *
+ * 单元格一律写成字符串（空值 `""`）：`select` 写**选项名**而不是内部 id（鸿蒙端没有选项
+ * id 的概念），数字写十进制串，勾选写 `"true"` / `"false"`，图片列写原始 data URI / 地址
+ * （不能走 `valueText` —— 它对图片列与未勾恒返回空串）。
+ */
+export function tableToArrayJson(table: DataTable): string {
+  return `${JSON.stringify({
+    columns: table.columns.map((column) => column.name),
+    rows: table.rows.map((row) => table.columns.map((column) => arrayCellText(cellValue(row, column), column))),
+  }, null, 2)}\n`
+}
+
+function arrayCellText(value: DataCellValue, column: DataColumn): string {
+  if (value === null) return ""
+  if (column.type === "select") {
+    const option = column.options.find((item) => item.id === value)
+    if (option !== undefined) return option.name
+    return typeof value === "string" ? value : ""
+  }
+  if (typeof value === "boolean") return value ? "true" : "false"
+  if (typeof value === "number") return Number.isFinite(value) ? String(value) : ""
+  return value
+}
+
+/** 简表格式里的数字：只收有限数与十进制数字串，空串与 "0x10" 这类不算。 */
+function decimalNumberOf(value: unknown): number | null {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null
+  if (typeof value === "string" && /^-?\d+(\.\d+)?$/.test(value.trim())) return Number(value.trim())
+  return null
+}
+
+/** 空列（没有非空值可供推断）按列名兜底类型 —— 鸿蒙端新建的空表（如 `进度表.tbl`）靠它起步。 */
+function arrayTypeHintByName(name: string): DataColumnType {
+  if (name === "日期" || name.endsWith("日期") || name.toLowerCase() === "date") return "date"
+  if (["封面", "封面图", "图片", "海报", "图标", "头像"].includes(name)) return "image"
+  if (["金额", "收入", "支出", "数值", "数量", "价格", "单价", "余额", "当前集", "总集数", "集数"].includes(name)) return "number"
+  return "text"
+}
+
+const ARRAY_FREE_TEXT_NAMES: readonly string[] = ["名称", "标题", "摘要", "备注", "链接", "网址", "地址", "描述"]
+
+/**
+ * 简表的列类型推定：非空值全是 `YYYY-MM-DD` 给 `date`，全是 `data:image/` 给 `image`，
+ * 全是数字（或数字串）给 `number`，取值不超过 20 个且都是短串（≤16 字）给 `select`
+ * （选项由已有值去重得来），其余给 `text`。`date` 与 `number` 必须推对 —— 前者是账目块
+ * 按月分节的前提，后者的值若留成字符串会被求和当成空；`image` 推对画册封面才取得到图。
+ */
+function inferArrayColumnType(name: string, rows: readonly unknown[][], index: number): DataColumnType {
+  const values = rows
+    .map((row) => row[index])
+    .filter((value) => value !== null && value !== undefined && !(typeof value === "string" && value.trim() === ""))
+  if (values.length === 0) return arrayTypeHintByName(name)
+  if (values.every((value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value))) return "date"
+  if (values.every((value) => typeof value === "string" && value.startsWith("data:image/"))) return "image"
+  if (values.every((value) => decimalNumberOf(value) !== null)) return "number"
+  // 名称 / 备注 / 链接这类字段要能随手打新词，做成下拉反而碍事；混了数字串的列也按文本收。
+  if (!ARRAY_FREE_TEXT_NAMES.includes(name) && values.every((value): value is string =>
+    typeof value === "string" && decimalNumberOf(value) === null,
+  )) {
+    const distinct = new Set(values)
+    if (distinct.size <= 20 && values.every((value) => value.length <= 16)) return "select"
+  }
+  return "text"
+}
+
+/**
+ * 由键名生成确定性 id（FNV-1a 32 位哈希，进程内外可复现）。
+ *
+ * 简表文件里不存列 id 与选项 id，若每次读盘都临时发随机 id，笔记里按列 id 记的引用
+ * （账目块的收入/支出列、画册的分组列等）在重读 `.tbl` 后就会全部落空。确定性 id 保证
+ * 同名列、同名选项每次读出来 id 都一样；`used` 去重兜住重名列或哈希碰撞。
+ */
+function stableUniqueId(prefix: string, seed: string, used: Set<string>): string {
+  let hash = 0x811c9dc5
+  for (let i = 0; i < seed.length; i += 1) {
+    hash ^= seed.charCodeAt(i)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  const base = `${prefix}${hash.toString(36)}`
+  let id = base
+  let suffix = 2
+  while (used.has(id)) {
+    id = `${base}_${suffix}`
+    suffix += 1
+  }
+  used.add(id)
+  return id
+}
+
+function arrayCellValue(value: unknown, column: DataColumn): DataCellValue {
+  if (column.type === "number") return decimalNumberOf(value)
+  if (column.type === "checkbox") return value === true || value === "true"
+  return normalizeValue(value, column.type)
+}
+
+/** 外部简表（`columns: string[]`、`rows: unknown[][]`）→ 标准内存表。 */
+function tableFromArrayJson(rawColumns: string[], rawRows: unknown): DataTable {
+  const rowArrays = Array.isArray(rawRows) ? rawRows.filter((raw) => Array.isArray(raw)) : []
+  const usedColumnIds = new Set<string>()
+  const columns: DataColumn[] = []
+  const sourceIndices: number[] = []
+
+  rawColumns.forEach((name, index) => {
+    const type = inferArrayColumnType(name, rowArrays, index)
+    const options: DataSelectOption[] = []
+    if (type === "select") {
+      const seen = new Set<string>()
+      const usedOptionIds = new Set<string>()
+      for (const row of rowArrays) {
+        const cell = row[index]
+        if (typeof cell !== "string" || cell === "" || seen.has(cell)) continue
+        seen.add(cell)
+        options.push({ id: stableUniqueId("on", cell, usedOptionIds), name: cell })
+      }
+    }
+    columns.push({ id: stableUniqueId("cn", name, usedColumnIds), name, type, options })
+    sourceIndices.push(index)
+  })
+
+  const rows: DataRow[] = rowArrays.map((raw) => {
+    const values: Record<string, DataCellValue> = {}
+    columns.forEach((column, position) => {
+      values[column.id] = arrayCellValue(raw[sourceIndices[position] ?? position], column)
+    })
+    return { id: createRowId(), values }
+  })
 
   return { version: DATA_TABLE_VERSION, columns, rows }
 }

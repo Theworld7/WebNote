@@ -289,6 +289,112 @@ check("缺 version → 抛错", (() => {
 })())
 check("拿到表后 version 被归一到当前版本", dt.tableFromJson('{"version":1,"columns":[],"rows":[]}').version === 1)
 
+// 外部工具（如鸿蒙端）写出的简表：无 version、列名是字符串、行是按下标对齐的数组。
+// 列类型按值推定：日期列要能按月分节、数字列要能求和，其余文本列原样保住。
+const simple = dt.tableFromJson(JSON.stringify({
+  columns: ["日期", "名称", "金额", "备注"],
+  rows: [
+    ["2026-12-23", "美味卷饼", "9", "晚餐"],
+    ["2026-12-22", "飞猪机票", "694.5", null],
+  ],
+}))
+check("简表格式不要求 version，version 归一到当前版本", simple.version === 1)
+check("简表的列名与列数保住", simple.columns.length === 4 && simple.columns.map((c) => c.name).join(",") === "日期,名称,金额,备注")
+check(
+  "简表按值推定列类型（date / text / number / text）",
+  simple.columns.map((c) => c.type).join(",") === "date,text,number,text",
+  simple.columns.map((c) => c.type).join(","),
+)
+check(
+  "简表的数字串转成 number、日期与文本原样保住",
+  simple.rows.length === 2 &&
+    dt.cellValue(simple.rows[0], simple.columns[0]) === "2026-12-23" &&
+    dt.cellValue(simple.rows[0], simple.columns[1]) === "美味卷饼" &&
+    dt.cellValue(simple.rows[0], simple.columns[2]) === 9 &&
+    dt.cellValue(simple.rows[1], simple.columns[2]) === 694.5 &&
+    dt.cellValue(simple.rows[0], simple.columns[3]) === "晚餐" &&
+    dt.cellValue(simple.rows[1], simple.columns[3]) === null,
+)
+check(
+  "简表的短行补空值、超长格丢掉",
+  (() => {
+    const back = dt.tableFromJson('{"columns":["甲","乙"],"rows":[["只一格"],["甲2","乙2","多出来"],[]]}')
+    return back.rows.length === 3 &&
+      back.rows[0].values[back.columns[0].id] === "只一格" &&
+      back.rows[0].values[back.columns[1].id] === null &&
+      back.rows[1].values[back.columns[1].id] === "乙2" &&
+      !("2" in back.rows[1].values)
+  })(),
+)
+check(
+  "简表列里混入非数字时退回 text 且不清空原值",
+  (() => {
+    const back = dt.tableFromJson('{"columns":["金额"],"rows":[["12"],["待定"]]}')
+    return back.columns[0].type === "text" &&
+      dt.cellValue(back.rows[0], back.columns[0]) === "12" &&
+      dt.cellValue(back.rows[1], back.columns[0]) === "待定"
+  })(),
+)
+check("简表经标准序列化往返后值与列类型不变", (() => {
+  const back = dt.tableFromJson(dt.tableToJson(simple))
+  return back.columns.map((c) => c.type).join(",") === "date,text,number,text" &&
+    back.rows.length === 2 &&
+    dt.cellValue(back.rows[1], back.columns[2]) === 694.5
+})())
+
+const multi = '{"columns":["名称","状态","金额"],"rows":[["甲","想看","9"],["乙","已看完","12.5"],["丙","想看","3"]]}'
+const multiA = dt.tableFromJson(multi)
+const multiB = dt.tableFromJson(multi)
+check(
+  "简表的列 id 与 select 选项 id 跨次读取确定不变（引用块的列引用不会重读就掉）",
+  multiA.columns.map((c) => c.id).join(",") === multiB.columns.map((c) => c.id).join(",") &&
+    new Set(multiA.columns.map((c) => c.id)).size === multiA.columns.length &&
+    multiA.columns[1].type === "select" &&
+    multiA.columns[1].options.map((o) => o.id).join(",") === multiB.columns[1].options.map((o) => o.id).join(",") &&
+    multiA.columns[1].options.map((o) => o.name).join(",") === "想看,已看完",
+  JSON.stringify(multiA.columns),
+)
+check(
+  "简表的 select 选项落盘写的是选项名而不是内部 id，数字与空值也写成字符串",
+  (() => {
+    const pick = dt.setCell(multiA.rows[0], multiA.columns[1].id, multiA.columns[1].options[1].id)
+    const picked = dt.replaceRow(multiA, pick)
+    const raw = JSON.parse(dt.tableToArrayJson(picked))
+    return !("version" in raw) &&
+      raw.columns.join(",") === "名称,状态,金额" &&
+      Array.isArray(raw.rows[0]) &&
+      raw.rows[0][1] === "已看完" &&
+      raw.rows[0][2] === "9" &&
+      raw.rows.every((row) => row.length === 3 && row.every((cell) => typeof cell === "string")) &&
+      dt.valueText(dt.cellValue(dt.tableFromJson(dt.tableToArrayJson(picked)).rows[0], multiA.columns[1]), multiA.columns[1]) === "已看完"
+  })(),
+)
+check(
+  "简表的图片 data URI 列推为 image 且值不丢，普通链接列不误判为 image",
+  (() => {
+    const back = dt.tableFromJson(JSON.stringify({
+      columns: ["封面", "链接"],
+      rows: [["data:image/webp;base64,AAAA", "https://example.com/a"], ["data:image/webp;base64,BBBB", "https://example.com/b"]],
+    }))
+    return back.columns[0].type === "image" &&
+      dt.cellValue(back.rows[0], back.columns[0]) === "data:image/webp;base64,AAAA" &&
+      back.columns[1].type === "text" &&
+      dt.cellValue(back.rows[0], back.columns[1]) === "https://example.com/a" &&
+      dt.tableToArrayJson(back).includes("data:image/webp;base64,AAAA")
+  })(),
+)
+check(
+  "简表空行表（0 行）按列名兜底日期 / 数字 / 图片 / 文本类型",
+  (() => {
+    const back = dt.tableFromJson('{"columns":["名称","当前集","更新日期","封面"],"rows":[]}')
+    return back.rows.length === 0 && back.columns.map((c) => c.type).join(",") === "text,number,date,image"
+  })(),
+)
+check(
+  "parseTableFile 报出落盘格式（简表 array / 原生 native）",
+  dt.parseTableFile(multi).format === "array" && dt.parseTableFile('{"version":1,"columns":[],"rows":[]}').format === "native",
+)
+
 // ---------- 四、图片列（data URI 内联） ----------
 
 note("图片列")
@@ -509,6 +615,41 @@ if (tables !== undefined) {
   const same = await tables.mutate("预热.tbl", (current) => current)
   check("mutate 返回同一对象时短路", same === true)
   check("空转不记脏", !tables.dirtyPaths().includes("预热.tbl"))
+
+  // 双端共存：简表读进内存后照常改表，但 flush 落盘必须仍写简表，鸿蒙端才读得回；
+  // 且重读之后列 id 不变，笔记里记下的列引用继续有效。
+  memory.seedFile("简表盘.tbl", '{"columns":["名称","状态","金额"],"rows":[["甲","想看","9"],["乙","已看完","12"]]}')
+  const simpleEntry = await tables.use("简表盘.tbl")
+  check(
+    "简表落盘的表加载为 loaded 且条目标记为 array 格式",
+    simpleEntry.state.value === "loaded" && simpleEntry.format.value === "array" && loaded.format.value === "native",
+  )
+  const idsBeforeReload = simpleEntry.table.value?.columns.map((c) => c.id).join(",")
+  await tables.reload("简表盘.tbl")
+  check(
+    "reload 之后简表的列 id 不变",
+    simpleEntry.table.value !== null && simpleEntry.table.value.columns.map((c) => c.id).join(",") === idsBeforeReload,
+  )
+  await tables.mutate("简表盘.tbl", (current) => {
+    const status = current.columns[1]
+    const withName = dt.replaceRow(current, dt.setCell(current.rows[0], current.columns[0].id, "改过"))
+    return dt.replaceRow(withName, dt.setCell(withName.rows[0], status.id, status.options[1].id))
+  })
+  check("简表落盘有改动时 flush 成功", (await tables.flush("简表盘.tbl")) === null)
+  const diskSimple = JSON.parse(memory.read("简表盘.tbl") ?? "{}")
+  check(
+    "flush 写回简表格式（无 version、列名数组、行是字符串数组），select 写选项名",
+    !("version" in diskSimple) &&
+      Array.isArray(diskSimple.columns) &&
+      diskSimple.columns.join(",") === "名称,状态,金额" &&
+      Array.isArray(diskSimple.rows) &&
+      diskSimple.rows.length === 2 &&
+      diskSimple.rows[0][0] === "改过" &&
+      diskSimple.rows[0][1] === "已看完" &&
+      diskSimple.rows[0][2] === "9" &&
+      diskSimple.rows.every((row) => Array.isArray(row) && row.length === 3 && row.every((cell) => typeof cell === "string")),
+    memory.read("简表盘.tbl"),
+  )
 }
 
 // ---------- 八、引用块的渲染（真组件） ----------
