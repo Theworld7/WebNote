@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from "vue"
 import { computed } from "vue"
+import { cn } from "@/lib/utils"
 
 /**
  * 设置菜单里的下拉控件。
@@ -39,14 +40,20 @@ const items = computed(() => [
 </script>
 
 <template>
-  <n-select
-    size="small"
-    class="w-full"
-    :class="props.class"
-    :value="props.modelValue"
-    :options="items"
-    :disabled="props.disabled"
-    :consistent-menu-width="false"
-    @update:value="(value: string) => emit('update:modelValue', value)"
-  />
+  <!--
+    调用方的宽度 / flex 类挂在包装 div 上而不是 `n-select` 根上：naive 给 `.n-select` 写的
+    `width: 100%` 在运行时后注入样式表，与 `w-[3.875rem]` 同优先级却排在后面，直接挂在根上会压掉定宽。
+    包装层拿定宽，内层 `n-select` 恒 `w-full` 填满包装层。
+  -->
+  <div :class="cn('w-full', props.class)">
+    <n-select
+      size="small"
+      class="w-full"
+      :value="props.modelValue"
+      :options="items"
+      :disabled="props.disabled"
+      :consistent-menu-width="false"
+      @update:value="(value: string) => emit('update:modelValue', value)"
+    />
+  </div>
 </template>
